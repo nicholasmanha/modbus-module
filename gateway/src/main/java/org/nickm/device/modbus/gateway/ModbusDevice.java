@@ -201,9 +201,14 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
     }
   }
 
+  // need an onCreateDataItem here to make the nodes lazily (when a tag is made, make the node.
+  // OnDataItemsCreated will handle the subscription and register the node on the poller
+  // under onCreateDataItem, make a ensureNode function to actually create the node.
+
   @Override
   public void onDataItemsCreated(List<DataItem> dataItems) {
     subscriptionModel.onDataItemsCreated(dataItems);
+    // call a poller.register method
   }
 
   @Override
