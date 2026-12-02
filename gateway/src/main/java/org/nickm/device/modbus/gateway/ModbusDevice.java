@@ -3,8 +3,7 @@ package org.nickm.device.modbus.gateway;
 import com.inductiveautomation.ignition.gateway.opcua.server.api.Device;
 import com.inductiveautomation.ignition.gateway.opcua.server.api.DeviceContext;
 import java.util.List;
-import java.util.Set;
-import java.util.concurrent.TimeUnit;
+
 import org.eclipse.milo.opcua.sdk.core.AccessLevel;
 import org.eclipse.milo.opcua.sdk.core.Reference;
 import org.eclipse.milo.opcua.sdk.server.ManagedAddressSpaceWithLifecycle;
@@ -14,14 +13,14 @@ import org.eclipse.milo.opcua.sdk.server.nodes.UaFolderNode;
 import org.eclipse.milo.opcua.sdk.server.nodes.UaVariableNode;
 import org.eclipse.milo.opcua.sdk.server.nodes.filters.AttributeFilters;
 import org.eclipse.milo.opcua.sdk.server.util.SubscriptionModel;
-import org.eclipse.milo.opcua.stack.core.AttributeId;
 import org.eclipse.milo.opcua.stack.core.NodeIds;
 import org.eclipse.milo.opcua.stack.core.OpcUaDataType;
 import org.eclipse.milo.opcua.stack.core.StatusCodes;
-import org.eclipse.milo.opcua.stack.core.types.builtin.DataValue;
-import org.eclipse.milo.opcua.stack.core.types.builtin.LocalizedText;
-import org.eclipse.milo.opcua.stack.core.types.builtin.StatusCode;
-import org.eclipse.milo.opcua.stack.core.types.builtin.Variant;
+import org.eclipse.milo.opcua.stack.core.types.builtin.*;
+import org.eclipse.milo.opcua.stack.core.types.builtin.unsigned.UInteger;
+import org.eclipse.milo.opcua.stack.core.types.enumerated.TimestampsToReturn;
+import org.eclipse.milo.opcua.stack.core.types.structured.ReadValueId;
+import org.eclipse.milo.opcua.stack.core.types.structured.ViewDescription;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -34,6 +33,8 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
 
   private final DeviceContext context;
   private final ModbusDeviceConfig config;
+
+  private UaFolderNode rootNode;
 
   public ModbusDevice(DeviceContext context, ModbusDeviceConfig config) {
     super(context.getServer());
@@ -57,15 +58,9 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
     // create a basic tag updater service, let the gateway run it separately from UA subscription
     // management
     poller.start();
-//    context.getGatewayContext().getExecutionManager().registerAtFixedRate(
-//            ModbusDeviceExtensionPoint.TYPE_ID,
-//            context.getName(),
-//            simulator,
-//            1, TimeUnit.SECONDS
-//    );
 
     // create a folder node for our configured device
-    var rootNode = new UaFolderNode(
+    rootNode = new UaFolderNode(
             getNodeContext(),
             context.nodeId(context.getName()),
             context.qualifiedName(String.format("[%s]", context.getName())),
@@ -83,16 +78,12 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
             Reference.Direction.INVERSE
     ));
 
-//    addDynamicNodes(rootNode);
-
-    addStaticNodes(rootNode, "static", config.general().tagCount(), AccessLevel.READ_WRITE);
-    addStaticNodes(rootNode, "readOnly", config.general().tagCount(), AccessLevel.READ_ONLY);
-
     // fire initial subscription creation
     onDataItemsCreated(
             context.getSubscriptionModel()
                     .getDataItems(context.getName())
     );
+    logger.info("started up");
   }
 
   private void onShutdown() {
@@ -150,65 +141,78 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
 //    }
 //  }
 
-  private void addStaticNodes(
-          UaFolderNode rootNode,
-          String name,
-          int count,
-          Set<AccessLevel> accessLevel
-  ) {
 
-    UaFolderNode folder = new UaFolderNode(
-            getNodeContext(),
-            context.nodeId(name),
-            context.qualifiedName(name),
-            new LocalizedText(name)
+
+  public void ensureNode(NodeId id) {
+    logger.info("ensuring node");
+    if (getNodeManager().containsNode(id)) return;
+    String name = String.valueOf(id.getIdentifier());
+    logger.info("requested={} built={}", id, context.nodeId(name));
+    UaVariableNode node = UaVariableNode.build(getNodeContext(), b ->
+            b.setNodeId(id)
+                    .setBrowseName(context.qualifiedName(name))
+                    .setDisplayName(new LocalizedText(name))
+                    .setDataType(OpcUaDataType.UInt32.getNodeId())
+                    .setTypeDefinition(NodeIds.BaseDataVariableType)
+                    .setAccessLevel(AccessLevel.READ_ONLY)
+                    .setUserAccessLevel(AccessLevel.READ_ONLY)
+                    .build()
     );
-    getNodeManager().addNode(folder);
-    rootNode.addOrganizes(folder);
 
-    String name1 = folder.getDisplayName().getText();
-    for (int i = 0; i < count; i++) {
-      final int n = i;
-      String formattedName = String.format("%s%d", name1, n);
+    // just tells our simulator to keep track of this node
+//      simulator.addTrackedValue(formattedName, (long) i);
 
-      UaVariableNode node = UaVariableNode.build(getNodeContext(), b ->
-              b.setNodeId(context.nodeId(String.format("%s/node%d", formattedName, n)))
-                      .setBrowseName(context.qualifiedName(formattedName))
-                      .setDisplayName(new LocalizedText(formattedName))
-                      .setDataType(OpcUaDataType.UInt16.getNodeId())
-                      .setTypeDefinition(NodeIds.BaseDataVariableType)
-                      .setAccessLevel(accessLevel)
-                      .setUserAccessLevel(accessLevel)
-                      .build()
-      );
+    // an AttributeFilter is used so that when this node is asked for its value, it will call out to the
+    // simulator
+    node.getFilterChain().addLast(AttributeFilters.getValue(
+            getAttributeContext ->
+                    poller.getTrackedValue(name))
+    );
 
-      node.setValue(new DataValue(new Variant(i)));
-
-      if (accessLevel.contains(AccessLevel.CurrentWrite)) {
-        // This filter just intercepts writes to log before
-        // passing it to the next filter in the chain. The default
-        // filter instance at the end will write the attribute to
-        // the UaNode instance.
-        node.getFilterChain().addLast(AttributeFilters.setValue((ctx, value) -> {
-          logger.info("setValue: {}", value.getValue().getValue());
-
-          ctx.setAttribute(AttributeId.Value, value);
-        }));
-      }
-
-      getNodeManager().addNode(node);
-      folder.addOrganizes(node);
-    }
+    getNodeManager().addNode(node);
+//    rootNode.addOrganizes(node);
   }
 
   // need an onCreateDataItem here to make the nodes lazily (when a tag is made, make the node.
   // OnDataItemsCreated will handle the subscription and register the node on the poller
   // under onCreateDataItem, make a ensureNode function to actually create the node.
 
+//  @Override
+//  public RevisedDataItemParameters onCreateDataItem(ReadValueId itemToMonitor, Double requestedSamplingInterval, UInteger requestedQueueSize) {
+//    logger.info("Creating data item");
+//    ensureNode(itemToMonitor);
+//    return new RevisedDataItemParameters(requestedSamplingInterval, requestedQueueSize);
+//  }
+
+
+
   @Override
   public void onDataItemsCreated(List<DataItem> dataItems) {
+    logger.info("Created data item");
     subscriptionModel.onDataItemsCreated(dataItems);
     // call a poller.register method
+  }
+
+  @Override
+  public List<DataValue> read(ReadContext ctx, Double maxAge, TimestampsToReturn timestamps,
+                              List<ReadValueId> readValueIds) {
+    logger.info("read: {}", readValueIds.stream().map(ReadValueId::getNodeId).toList());
+    for (ReadValueId r : readValueIds) {
+      ensureNode(r.getNodeId());
+    }
+    return super.read(ctx, maxAge, timestamps, readValueIds);
+  }
+
+  @Override
+  public List<ReferenceResult> browse(BrowseContext ctx, ViewDescription view, List<NodeId> nodeIds) {
+    logger.info("browse: {}", nodeIds);
+    return super.browse(ctx, view, nodeIds);
+  }
+
+  @Override
+  public RevisedDataItemParameters onCreateDataItem(ReadValueId itemToMonitor, Double requestedSamplingInterval, UInteger requestedQueueSize) {
+    logger.info("created data item");
+    return null;
   }
 
   @Override

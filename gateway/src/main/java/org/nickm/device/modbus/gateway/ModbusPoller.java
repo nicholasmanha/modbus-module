@@ -2,8 +2,12 @@ package org.nickm.device.modbus.gateway;
 
 import com.digitalpetri.modbus.client.ModbusTcpClient;
 import com.digitalpetri.modbus.tcp.client.NettyTcpClientTransport;
+import org.eclipse.milo.opcua.stack.core.types.builtin.DataValue;
+import org.eclipse.milo.opcua.stack.core.types.builtin.Variant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import static org.eclipse.milo.opcua.stack.core.types.builtin.unsigned.Unsigned.uint;
 
 class ModbusPoller {
 
@@ -55,5 +59,9 @@ class ModbusPoller {
 
     public String getStatus() {
         return status;
+    }
+
+    public DataValue getTrackedValue(String name){
+        return new DataValue(new Variant(uint(67)));
     }
 }
