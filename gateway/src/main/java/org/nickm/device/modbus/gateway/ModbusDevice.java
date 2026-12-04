@@ -1,5 +1,8 @@
 package org.nickm.device.modbus.gateway;
 
+import com.digitalpetri.modbus.exceptions.ModbusExecutionException;
+import com.digitalpetri.modbus.exceptions.ModbusResponseException;
+import com.digitalpetri.modbus.exceptions.ModbusTimeoutException;
 import com.inductiveautomation.ignition.gateway.opcua.server.api.Device;
 import com.inductiveautomation.ignition.gateway.opcua.server.api.DeviceContext;
 import java.util.List;
@@ -17,7 +20,6 @@ import org.eclipse.milo.opcua.stack.core.NodeIds;
 import org.eclipse.milo.opcua.stack.core.OpcUaDataType;
 import org.eclipse.milo.opcua.stack.core.StatusCodes;
 import org.eclipse.milo.opcua.stack.core.types.builtin.*;
-import org.eclipse.milo.opcua.stack.core.types.builtin.unsigned.UInteger;
 import org.eclipse.milo.opcua.stack.core.types.enumerated.TimestampsToReturn;
 import org.eclipse.milo.opcua.stack.core.types.structured.ReadValueId;
 import org.eclipse.milo.opcua.stack.core.types.structured.ViewDescription;
@@ -34,9 +36,7 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
   private final DeviceContext context;
   private final ModbusDeviceConfig config;
 
-  private UaFolderNode rootNode;
-
-  public ModbusDevice(DeviceContext context, ModbusDeviceConfig config) {
+    public ModbusDevice(DeviceContext context, ModbusDeviceConfig config) {
     super(context.getServer());
 
     this.context = context;
@@ -60,12 +60,12 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
     poller.start();
 
     // create a folder node for our configured device
-    rootNode = new UaFolderNode(
-            getNodeContext(),
-            context.nodeId(context.getName()),
-            context.qualifiedName(String.format("[%s]", context.getName())),
-            new LocalizedText(String.format("[%s]", context.getName()))
-    );
+      UaFolderNode rootNode = new UaFolderNode(
+              getNodeContext(),
+              context.nodeId(context.getName()),
+              context.qualifiedName(String.format("[%s]", context.getName())),
+              new LocalizedText(String.format("[%s]", context.getName()))
+      );
 
     // add the folder node to the server
     getNodeManager().addNode(rootNode);
@@ -98,51 +98,6 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
   }
 
 
-//  private void addDynamicNodes(UaFolderNode rootNode) {
-//    String name = "dynamic";
-//    UaFolderNode folder = new UaFolderNode(
-//            getNodeContext(),
-//            context.nodeId(name),
-//            context.qualifiedName(name),
-//            new LocalizedText(name)
-//    );
-//    getNodeManager().addNode(folder);
-//
-//    // addOrganizes is just a helper method to an OPC UA "Organizes" references to a folder node
-//    rootNode.addOrganizes(folder);
-//
-//    for (int i = 0; i < config.general().tagCount(); i++) {
-//      final int n = i;
-//      String formattedName = String.format("%s%d", name, n);
-//
-//      UaVariableNode node = UaVariableNode.build(getNodeContext(), b ->
-//              b.setNodeId(context.nodeId(String.format("%s/node%d", formattedName, n)))
-//                      .setBrowseName(context.qualifiedName(formattedName))
-//                      .setDisplayName(new LocalizedText(formattedName))
-//                      .setDataType(OpcUaDataType.UInt32.getNodeId())
-//                      .setTypeDefinition(NodeIds.BaseDataVariableType)
-//                      .setAccessLevel(AccessLevel.READ_ONLY)
-//                      .setUserAccessLevel(AccessLevel.READ_ONLY)
-//                      .build()
-//      );
-//
-//      // just tells our simulator to keep track of this node
-//      simulator.addTrackedValue(formattedName, (long) i);
-//
-//      // an AttributeFilter is used so that when this node is asked for its value, it will call out to the
-//      // simulator
-//      node.getFilterChain().addLast(AttributeFilters.getValue(
-//              getAttributeContext ->
-//                      simulator.getTrackedValue(formattedName))
-//      );
-//
-//      getNodeManager().addNode(node);
-//      folder.addOrganizes(node);
-//    }
-//  }
-
-
-
   public void ensureNode(NodeId id) {
     logger.info("ensuring node");
     if (getNodeManager().containsNode(id)) return;
@@ -159,40 +114,25 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
                     .build()
     );
 
-    // just tells our simulator to keep track of this node
-//      simulator.addTrackedValue(formattedName, (long) i);
 
     // an AttributeFilter is used so that when this node is asked for its value, it will call out to the
     // simulator
     node.getFilterChain().addLast(AttributeFilters.getValue(
             getAttributeContext ->
-                    poller.getTrackedValue(name))
+            {
+                try {
+                    return poller.getTrackedValue(4, 0);
+                } catch (ModbusExecutionException | ModbusTimeoutException | ModbusResponseException e) {
+                    throw new RuntimeException(e);
+                }
+            })
     );
 
     getNodeManager().addNode(node);
-//    rootNode.addOrganizes(node);
   }
 
-  // need an onCreateDataItem here to make the nodes lazily (when a tag is made, make the node.
-  // OnDataItemsCreated will handle the subscription and register the node on the poller
-  // under onCreateDataItem, make a ensureNode function to actually create the node.
 
-//  @Override
-//  public RevisedDataItemParameters onCreateDataItem(ReadValueId itemToMonitor, Double requestedSamplingInterval, UInteger requestedQueueSize) {
-//    logger.info("Creating data item");
-//    ensureNode(itemToMonitor);
-//    return new RevisedDataItemParameters(requestedSamplingInterval, requestedQueueSize);
-//  }
-
-
-
-  @Override
-  public void onDataItemsCreated(List<DataItem> dataItems) {
-    logger.info("Created data item");
-    subscriptionModel.onDataItemsCreated(dataItems);
-    // call a poller.register method
-  }
-
+  // Create OPC nodes on a read (fires when a tag is created and at every sampling interval)
   @Override
   public List<DataValue> read(ReadContext ctx, Double maxAge, TimestampsToReturn timestamps,
                               List<ReadValueId> readValueIds) {
@@ -210,9 +150,10 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
   }
 
   @Override
-  public RevisedDataItemParameters onCreateDataItem(ReadValueId itemToMonitor, Double requestedSamplingInterval, UInteger requestedQueueSize) {
-    logger.info("created data item");
-    return null;
+  public void onDataItemsCreated(List<DataItem> dataItems) {
+    logger.info("Created data item");
+    subscriptionModel.onDataItemsCreated(dataItems);
+    // call a poller.register method
   }
 
   @Override

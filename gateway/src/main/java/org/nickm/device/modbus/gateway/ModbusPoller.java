@@ -1,11 +1,18 @@
 package org.nickm.device.modbus.gateway;
 
 import com.digitalpetri.modbus.client.ModbusTcpClient;
+import com.digitalpetri.modbus.exceptions.ModbusExecutionException;
+import com.digitalpetri.modbus.exceptions.ModbusResponseException;
+import com.digitalpetri.modbus.exceptions.ModbusTimeoutException;
+import com.digitalpetri.modbus.pdu.ReadHoldingRegistersRequest;
+import com.digitalpetri.modbus.pdu.ReadHoldingRegistersResponse;
 import com.digitalpetri.modbus.tcp.client.NettyTcpClientTransport;
 import org.eclipse.milo.opcua.stack.core.types.builtin.DataValue;
 import org.eclipse.milo.opcua.stack.core.types.builtin.Variant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.nio.ByteBuffer;
 
 import static org.eclipse.milo.opcua.stack.core.types.builtin.unsigned.Unsigned.uint;
 
@@ -19,6 +26,7 @@ class ModbusPoller {
     private ModbusTcpClient client;
     private AutoCloseable connection;
     private volatile String status = "stopped";
+
 
     public ModbusPoller(String host, int port) {
         this.host = host;
@@ -61,7 +69,17 @@ class ModbusPoller {
         return status;
     }
 
-    public DataValue getTrackedValue(String name){
-        return new DataValue(new Variant(uint(67)));
+    public DataValue getTrackedValue(int opcode, int register) throws ModbusExecutionException, ModbusTimeoutException, ModbusResponseException {
+        ReadHoldingRegistersResponse response;
+        try {
+            response = client.readHoldingRegisters(1, new ReadHoldingRegistersRequest(register, 1));
+
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+        short signed = ByteBuffer.wrap(response.registers()).getShort();
+        logger.info(signed + "");
+        logger.info("register: " + register);
+        return new DataValue(new Variant(uint(signed)));
     }
 }
