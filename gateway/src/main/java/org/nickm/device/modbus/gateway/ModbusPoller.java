@@ -6,6 +6,7 @@ import com.digitalpetri.modbus.exceptions.ModbusResponseException;
 import com.digitalpetri.modbus.exceptions.ModbusTimeoutException;
 import com.digitalpetri.modbus.pdu.ReadHoldingRegistersRequest;
 import com.digitalpetri.modbus.pdu.ReadHoldingRegistersResponse;
+import com.digitalpetri.modbus.pdu.WriteSingleRegisterRequest;
 import com.digitalpetri.modbus.tcp.client.NettyTcpClientTransport;
 import org.eclipse.milo.opcua.stack.core.types.builtin.DataValue;
 import org.eclipse.milo.opcua.stack.core.types.builtin.Variant;
@@ -67,6 +68,22 @@ class ModbusPoller {
 
     public String getStatus() {
         return status;
+    }
+
+    public void writeValue(int register, Variant value){
+        Object raw = value.getValue();
+        if (!(raw instanceof Number n)) {
+            throw new IllegalArgumentException("Not a number: " + value.getValue());
+
+        }
+
+        long v = n.longValue();
+
+        try {
+            client.writeSingleRegister(1, new WriteSingleRegisterRequest(register, (int) v));
+        } catch (ModbusExecutionException | ModbusTimeoutException | ModbusResponseException e) {
+            throw new RuntimeException(e);
+        }
     }
 
     public DataValue getTrackedValue(int opcode, int register) throws ModbusExecutionException, ModbusTimeoutException, ModbusResponseException {

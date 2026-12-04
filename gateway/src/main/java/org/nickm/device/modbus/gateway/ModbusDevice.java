@@ -23,6 +23,7 @@ import org.eclipse.milo.opcua.stack.core.types.builtin.*;
 import org.eclipse.milo.opcua.stack.core.types.enumerated.TimestampsToReturn;
 import org.eclipse.milo.opcua.stack.core.types.structured.ReadValueId;
 import org.eclipse.milo.opcua.stack.core.types.structured.ViewDescription;
+import org.eclipse.milo.opcua.stack.core.types.structured.WriteValue;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -109,8 +110,8 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
                     .setDisplayName(new LocalizedText(name))
                     .setDataType(OpcUaDataType.UInt32.getNodeId())
                     .setTypeDefinition(NodeIds.BaseDataVariableType)
-                    .setAccessLevel(AccessLevel.READ_ONLY)
-                    .setUserAccessLevel(AccessLevel.READ_ONLY)
+                    .setAccessLevel(AccessLevel.READ_WRITE)
+                    .setUserAccessLevel(AccessLevel.READ_WRITE)
                     .build()
     );
 
@@ -141,6 +142,17 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
       ensureNode(r.getNodeId());
     }
     return super.read(ctx, maxAge, timestamps, readValueIds);
+  }
+
+  @Override
+  public List<StatusCode> write(WriteContext context, List<WriteValue> writeValues) {
+
+    for (WriteValue r : writeValues) {
+      NodeId id = r.getNodeId();
+      String path = String.valueOf(id.getIdentifier());
+      poller.writeValue(0, r.getValue().getValue());
+    }
+    return super.write(context, writeValues);
   }
 
   @Override
