@@ -86,7 +86,7 @@ class ModbusPoller {
         }
     }
 
-    public DataValue getTrackedValue(int opcode, int register) throws ModbusExecutionException, ModbusTimeoutException, ModbusResponseException {
+    public DataValue getTrackedValue(String opcode, int register) throws ModbusExecutionException, ModbusTimeoutException, ModbusResponseException {
         ReadHoldingRegistersResponse response;
         try {
             response = client.readHoldingRegisters(1, new ReadHoldingRegistersRequest(register, 1));

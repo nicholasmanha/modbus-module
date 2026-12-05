@@ -6,6 +6,8 @@ import com.digitalpetri.modbus.exceptions.ModbusTimeoutException;
 import com.inductiveautomation.ignition.gateway.opcua.server.api.Device;
 import com.inductiveautomation.ignition.gateway.opcua.server.api.DeviceContext;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.eclipse.milo.opcua.sdk.core.AccessLevel;
 import org.eclipse.milo.opcua.sdk.core.Reference;
@@ -36,6 +38,8 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
 
   private final DeviceContext context;
   private final ModbusDeviceConfig config;
+
+  private static final Pattern opcode = Pattern.compile("\\](?:\\d+\\.)?([A-Za-z]+)");
 
     public ModbusDevice(DeviceContext context, ModbusDeviceConfig config) {
     super(context.getServer());
@@ -115,14 +119,21 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
                     .build()
     );
 
+    String op;
+    Matcher m = opcode.matcher(id.getIdentifier().toString());
+    if (m.find()) {
+      op = m.group(1); // "HR"
+    } else {
+        op = "";
+    }
 
-    // an AttributeFilter is used so that when this node is asked for its value, it will call out to the
+      // an AttributeFilter is used so that when this node is asked for its value, it will call out to the
     // simulator
     node.getFilterChain().addLast(AttributeFilters.getValue(
             getAttributeContext ->
             {
                 try {
-                    return poller.getTrackedValue(4, 0);
+                    return poller.getTrackedValue(op, 0);
                 } catch (ModbusExecutionException | ModbusTimeoutException | ModbusResponseException e) {
                     throw new RuntimeException(e);
                 }
@@ -137,7 +148,9 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
   @Override
   public List<DataValue> read(ReadContext ctx, Double maxAge, TimestampsToReturn timestamps,
                               List<ReadValueId> readValueIds) {
-    logger.info("read: {}", readValueIds.stream().map(ReadValueId::getNodeId).toList());
+    logger.info("read: {}", readValueIds.stream()
+            .map(r -> r.getNodeId().getIdentifier().toString())
+            .toList());
     for (ReadValueId r : readValueIds) {
       ensureNode(r.getNodeId());
     }
