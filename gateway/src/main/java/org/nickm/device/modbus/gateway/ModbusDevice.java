@@ -126,14 +126,15 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
     } else {
         op = "";
     }
+    final int address = Integer.parseInt(m.group(2));
 
-      // an AttributeFilter is used so that when this node is asked for its value, it will call out to the
+    // an AttributeFilter is used so that when this node is asked for its value, it will call out to the
     // simulator
     node.getFilterChain().addLast(AttributeFilters.getValue(
             getAttributeContext ->
             {
                 try {
-                    return poller.getTrackedValue(op, 0);
+                    return poller.getTrackedValue(op, address);
                 } catch (ModbusExecutionException | ModbusTimeoutException | ModbusResponseException e) {
                     throw new RuntimeException(e);
                 }
