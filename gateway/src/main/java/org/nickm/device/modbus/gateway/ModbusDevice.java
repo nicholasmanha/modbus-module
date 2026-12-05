@@ -39,7 +39,7 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
   private final DeviceContext context;
   private final ModbusDeviceConfig config;
 
-  private static final Pattern opcode = Pattern.compile("\\](?:\\d+\\.)?([A-Za-z]+)");
+  private static final Pattern opcode = Pattern.compile("\\](?:\\d+\\.)?([A-Za-z]+)(\\d+)");
 
     public ModbusDevice(DeviceContext context, ModbusDeviceConfig config) {
     super(context.getServer());
@@ -106,7 +106,16 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
   public void ensureNode(NodeId id) {
     logger.info("ensuring node");
     if (getNodeManager().containsNode(id)) return;
+
     String name = String.valueOf(id.getIdentifier());
+    Matcher m = opcode.matcher(name);
+    if (!m.find()) {
+      logger.warn("ignoring unrecognized node id: {}", name);
+      return;
+    }
+    final String op = m.group(1);
+    final int address = Integer.parseInt(m.group(2));
+    logger.info("ensurenode: {}, {}", op, address);
     logger.info("requested={} built={}", id, context.nodeId(name));
     UaVariableNode node = UaVariableNode.build(getNodeContext(), b ->
             b.setNodeId(id)
@@ -119,15 +128,8 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
                     .build()
     );
 
-    String op;
-    Matcher m = opcode.matcher(id.getIdentifier().toString());
-    if (m.find()) {
-      op = m.group(1); // "HR"
-    } else {
-        op = "";
-    }
-    final int address = Integer.parseInt(m.group(2));
 
+    logger.info("ensurenode: " + op + ", " + address);
     // an AttributeFilter is used so that when this node is asked for its value, it will call out to the
     // simulator
     node.getFilterChain().addLast(AttributeFilters.getValue(
