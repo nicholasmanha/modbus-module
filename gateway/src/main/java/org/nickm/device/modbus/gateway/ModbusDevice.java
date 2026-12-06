@@ -39,8 +39,6 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
   private final DeviceContext context;
   private final ModbusDeviceConfig config;
 
-  private static final Pattern opcode = Pattern.compile("\\](?:\\d+\\.)?([A-Za-z]+)(\\d+)");
-
     public ModbusDevice(DeviceContext context, ModbusDeviceConfig config) {
     super(context.getServer());
 
@@ -108,13 +106,9 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
     if (getNodeManager().containsNode(id)) return;
 
     String name = String.valueOf(id.getIdentifier());
-    Matcher m = opcode.matcher(name);
-    if (!m.find()) {
-      logger.warn("ignoring unrecognized node id: {}", name);
-      return;
-    }
-    final String op = m.group(1);
-    final int address = Integer.parseInt(m.group(2));
+    ModbusAddress addr = ModbusAddress.parse(name);
+    final String op = addr.functionCode();
+    final int address = addr.register();
     logger.info("ensurenode: {}, {}", op, address);
     logger.info("requested={} built={}", id, context.nodeId(name));
     UaVariableNode node = UaVariableNode.build(getNodeContext(), b ->
