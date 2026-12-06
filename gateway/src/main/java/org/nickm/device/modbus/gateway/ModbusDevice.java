@@ -7,8 +7,6 @@ import com.inductiveautomation.ignition.gateway.opcua.server.api.Device;
 import com.inductiveautomation.ignition.gateway.opcua.server.api.DeviceContext;
 
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import org.eclipse.milo.opcua.sdk.core.AccessLevel;
 import org.eclipse.milo.opcua.sdk.core.Reference;
@@ -136,7 +134,7 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
                     }
                 }),
                 AttributeFilters.setValue((ctx, value) ->
-                        poller.writeValue(address.register(), value.getValue()))
+                        poller.writeValue(address.functionCode(), address.register(), value.getValue()))
         );
     }
 

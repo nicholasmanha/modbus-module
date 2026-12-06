@@ -4,16 +4,16 @@ import com.digitalpetri.modbus.client.ModbusTcpClient;
 import com.digitalpetri.modbus.exceptions.ModbusExecutionException;
 import com.digitalpetri.modbus.exceptions.ModbusResponseException;
 import com.digitalpetri.modbus.exceptions.ModbusTimeoutException;
-import com.digitalpetri.modbus.pdu.ReadHoldingRegistersRequest;
-import com.digitalpetri.modbus.pdu.ReadHoldingRegistersResponse;
-import com.digitalpetri.modbus.pdu.WriteSingleRegisterRequest;
+import com.digitalpetri.modbus.pdu.*;
 import com.digitalpetri.modbus.tcp.client.NettyTcpClientTransport;
 import org.eclipse.milo.opcua.stack.core.types.builtin.DataValue;
 import org.eclipse.milo.opcua.stack.core.types.builtin.Variant;
+import org.eclipse.milo.opcua.stack.core.types.builtin.unsigned.UInteger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.nio.ByteBuffer;
+import java.util.Locale;
 
 import static org.eclipse.milo.opcua.stack.core.types.builtin.unsigned.Unsigned.uint;
 
@@ -70,7 +70,7 @@ class ModbusPoller {
         return status;
     }
 
-    public void writeValue(int register, Variant value){
+    public void writeValue(String funcCode, int register, Variant value) {
         Object raw = value.getValue();
         if (!(raw instanceof Number n)) {
             throw new IllegalArgumentException("Not a number: " + value.getValue());
@@ -86,18 +86,29 @@ class ModbusPoller {
         }
     }
 
-    public DataValue getTrackedValue(String opcode, int register) throws ModbusExecutionException, ModbusTimeoutException, ModbusResponseException {
-        logger.info(opcode + ", " + register);
-        ReadHoldingRegistersResponse response;
-        try {
-            response = client.readHoldingRegisters(1, new ReadHoldingRegistersRequest(register, 1));
+    public DataValue getTrackedValue(String funcCode, int register)
+            throws ModbusExecutionException, ModbusTimeoutException, ModbusResponseException {
 
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-        short signed = ByteBuffer.wrap(response.registers()).getShort();
-        logger.info(signed + "");
-        logger.info("register: " + register);
-        return new DataValue(new Variant(uint(signed)));
+        Object value = switch (funcCode.toUpperCase(Locale.ROOT)) {
+            case "C" -> firstBit(client.readCoils(1,
+                    new ReadCoilsRequest(register, 1)).coils());
+            case "DI" -> firstBit(client.readDiscreteInputs(1,
+                    new ReadDiscreteInputsRequest(register, 1)).inputs());
+            case "HR" -> toUInt(client.readHoldingRegisters(1,
+                    new ReadHoldingRegistersRequest(register, 1)).registers());
+            case "IR" -> toUInt(client.readInputRegisters(1,
+                    new ReadInputRegistersRequest(register, 1)).registers());
+            default -> throw new IllegalArgumentException("Unknown code: " + funcCode);
+        };
+
+        return new DataValue(new Variant(value));
+    }
+
+    private static boolean firstBit(byte[] bytes) {
+        return (bytes[0] & 0x01) != 0;
+    }
+
+    private static UInteger toUInt(byte[] bytes) {
+        return uint(Short.toUnsignedInt(ByteBuffer.wrap(bytes).getShort()));
     }
 }

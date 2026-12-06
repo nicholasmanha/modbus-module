@@ -12,7 +12,7 @@ public record ModbusAddress(
         OptionalInt length) {
 
     private static final Pattern PATTERN = Pattern.compile(
-            "\\]"
+            "]"
                     + "(?:(?<unit>\\d{1,3})\\.)?"
                     + "(?<code>[A-Za-z]+)"
                     + "(?<register>\\d{1,6})"
