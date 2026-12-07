@@ -77,15 +77,17 @@ class ModbusPoller {
             throw new IllegalArgumentException("Not a number: " + value.getValue());
         }
 
-        long v = n.longValue();
-
         switch (funcCode.toUpperCase(Locale.ROOT)) {
-            case "C" -> {
-                boolean on = v != 0;
-                client.writeSingleCoil(1, new WriteSingleCoilRequest(register, on));
-            }
-            case "HR" -> client.writeSingleRegister(1, new WriteSingleRegisterRequest(register, (int) v));
-            default -> throw new IllegalArgumentException("Unknown code or code does not support writing: " + funcCode);
+            case "C" -> client.writeSingleCoil(1,
+                    new WriteSingleCoilRequest(register, n.longValue() != 0));
+            case "HR" -> client.writeSingleRegister(1,
+                    new WriteSingleRegisterRequest(register, (int) n.longValue()));
+            case "HRF" -> client.writeMultipleRegisters(1,
+                    new WriteMultipleRegistersRequest(register, 2, fromFloat(n.floatValue())));
+            case "HRD" -> client.writeMultipleRegisters(1,
+                    new WriteMultipleRegistersRequest(register, 4, fromDouble(n.doubleValue())));
+            default -> throw new IllegalArgumentException(
+                    "Unknown code or code does not support writing: " + funcCode);
         }
     }
 
@@ -129,5 +131,13 @@ class ModbusPoller {
 
     private static double toDouble(byte[] bytes) {
         return ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN).getDouble();
+    }
+
+    private static byte[] fromFloat(float f) {
+        return ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putFloat(f).array();
+    }
+
+    private static byte[] fromDouble(double d) {
+        return ByteBuffer.allocate(8).order(ByteOrder.BIG_ENDIAN).putDouble(d).array();
     }
 }
