@@ -7,6 +7,7 @@ import com.inductiveautomation.ignition.gateway.opcua.server.api.Device;
 import com.inductiveautomation.ignition.gateway.opcua.server.api.DeviceContext;
 
 import java.util.List;
+import java.util.Locale;
 
 import org.eclipse.milo.opcua.sdk.core.AccessLevel;
 import org.eclipse.milo.opcua.sdk.core.Reference;
@@ -99,12 +100,21 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
         poller.close();
     }
 
-    private UaVariableNode buildNode(NodeId id, String name) {
+    private static OpcUaDataType dataTypeFor(String funcCode) {
+        return switch (funcCode.toUpperCase(Locale.ROOT)) {
+            case "C", "DI" -> OpcUaDataType.Boolean;
+            case "HR", "IR" -> OpcUaDataType.UInt32;
+            case "HRF", "IRF" -> OpcUaDataType.Float;
+            default -> throw new IllegalArgumentException("Unknown code: " + funcCode);
+        };
+    }
+
+    private UaVariableNode buildNode(NodeId id, String name, OpcUaDataType dataType) {
         return UaVariableNode.build(getNodeContext(), b ->
                 b.setNodeId(id)
                         .setBrowseName(context.qualifiedName(name))
                         .setDisplayName(new LocalizedText(name))
-                        .setDataType(OpcUaDataType.UInt32.getNodeId())
+                        .setDataType(dataType.getNodeId())
                         .setTypeDefinition(NodeIds.BaseDataVariableType)
                         .setAccessLevel(AccessLevel.READ_WRITE)
                         .setUserAccessLevel(AccessLevel.READ_WRITE)
@@ -118,7 +128,7 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
         String name = String.valueOf(id.getIdentifier());
         ModbusAddress address = ModbusAddress.parse(name);
 
-        UaVariableNode node = buildNode(id, name); // your existing builder code
+        UaVariableNode node = buildNode(id, name, dataTypeFor(address.functionCode()));
         bindToModbus(node, address);
         getNodeManager().addNode(node);
     }

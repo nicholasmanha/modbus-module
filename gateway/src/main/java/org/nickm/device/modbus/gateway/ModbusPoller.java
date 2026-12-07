@@ -13,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.Locale;
 
 import static org.eclipse.milo.opcua.stack.core.types.builtin.unsigned.Unsigned.uint;
@@ -100,6 +101,8 @@ class ModbusPoller {
                     new ReadHoldingRegistersRequest(register, 1)).registers());
             case "IR" -> toUInt(client.readInputRegisters(1,
                     new ReadInputRegistersRequest(register, 1)).registers());
+            case "HRF" -> toFloat(client.readHoldingRegisters(1,
+                    new ReadHoldingRegistersRequest(register, 2)).registers());
             default -> throw new IllegalArgumentException("Unknown code: " + funcCode);
         };
 
@@ -112,5 +115,9 @@ class ModbusPoller {
 
     private static UInteger toUInt(byte[] bytes) {
         return uint(Short.toUnsignedInt(ByteBuffer.wrap(bytes).getShort()));
+    }
+
+    private static float toFloat(byte[] bytes) {
+        return ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN).getFloat();
     }
 }
