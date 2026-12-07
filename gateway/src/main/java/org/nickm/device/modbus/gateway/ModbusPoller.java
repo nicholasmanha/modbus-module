@@ -70,19 +70,21 @@ class ModbusPoller {
         return status;
     }
 
-    public void writeValue(String funcCode, int register, Variant value) {
+    public void writeValue(String funcCode, int register, Variant value) throws ModbusExecutionException, ModbusTimeoutException, ModbusResponseException {
         Object raw = value.getValue();
         if (!(raw instanceof Number n)) {
             throw new IllegalArgumentException("Not a number: " + value.getValue());
-
         }
 
         long v = n.longValue();
 
-        try {
-            client.writeSingleRegister(1, new WriteSingleRegisterRequest(register, (int) v));
-        } catch (ModbusExecutionException | ModbusTimeoutException | ModbusResponseException e) {
-            throw new RuntimeException(e);
+        switch (funcCode.toUpperCase(Locale.ROOT)) {
+            case "C" -> {
+                boolean on = v != 0;
+                client.writeSingleCoil(1, new WriteSingleCoilRequest(register, on));
+            }
+            case "HR" -> client.writeSingleRegister(1, new WriteSingleRegisterRequest(register, (int) v));
+            default -> throw new IllegalArgumentException("Unknown code or code does not support writing: " + funcCode);
         }
     }
 

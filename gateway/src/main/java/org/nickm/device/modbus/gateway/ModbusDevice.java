@@ -134,7 +134,13 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
                     }
                 }),
                 AttributeFilters.setValue((ctx, value) ->
-                        poller.writeValue(address.functionCode(), address.register(), value.getValue()))
+                {
+                    try {
+                        poller.writeValue(address.functionCode(), address.register(), value.getValue());
+                    } catch (ModbusExecutionException | ModbusTimeoutException | ModbusResponseException e) {
+                        throw new RuntimeException(e);
+                    }
+                })
         );
     }
 
