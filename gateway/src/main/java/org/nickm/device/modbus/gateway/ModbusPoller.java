@@ -105,6 +105,10 @@ class ModbusPoller {
                     new ReadHoldingRegistersRequest(register, 2)).registers());
             case "IRF" -> toFloat(client.readInputRegisters(1,
                     new ReadInputRegistersRequest(register, 2)).registers());
+            case "HRD" -> toDouble(client.readHoldingRegisters(1,
+                    new ReadHoldingRegistersRequest(register, 4)).registers());
+            case "IRD" -> toDouble(client.readInputRegisters(1,
+                    new ReadInputRegistersRequest(register, 4)).registers());
             default -> throw new IllegalArgumentException("Unknown code: " + funcCode);
         };
 
@@ -121,5 +125,9 @@ class ModbusPoller {
 
     private static float toFloat(byte[] bytes) {
         return ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN).getFloat();
+    }
+
+    private static double toDouble(byte[] bytes) {
+        return ByteBuffer.wrap(bytes).order(ByteOrder.BIG_ENDIAN).getDouble();
     }
 }

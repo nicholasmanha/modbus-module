@@ -105,6 +105,7 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
             case "C", "DI" -> OpcUaDataType.Boolean;
             case "HR", "IR" -> OpcUaDataType.UInt32;
             case "HRF", "IRF" -> OpcUaDataType.Float;
+            case "HRD", "IRD" -> OpcUaDataType.Double;
             default -> throw new IllegalArgumentException("Unknown code: " + funcCode);
         };
     }
