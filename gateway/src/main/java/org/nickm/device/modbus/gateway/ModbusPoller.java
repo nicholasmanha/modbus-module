@@ -103,6 +103,8 @@ class ModbusPoller {
                     new ReadInputRegistersRequest(register, 1)).registers());
             case "HRF" -> toFloat(client.readHoldingRegisters(1,
                     new ReadHoldingRegistersRequest(register, 2)).registers());
+            case "IRF" -> toFloat(client.readInputRegisters(1,
+                    new ReadInputRegistersRequest(register, 2)).registers());
             default -> throw new IllegalArgumentException("Unknown code: " + funcCode);
         };
 
