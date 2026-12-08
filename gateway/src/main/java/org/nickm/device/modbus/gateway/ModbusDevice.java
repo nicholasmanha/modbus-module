@@ -139,7 +139,8 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
         node.getFilterChain().addLast(
                 AttributeFilters.getValue(ctx -> {
                     try {
-                        return poller.getTrackedValue(address.functionCode(), address.register());
+                        int unitId = (address.unitId().isPresent()) ? address.unitId().getAsInt() : 0;
+                        return poller.getTrackedValue(unitId, address.functionCode(), address.register());
                     } catch (ModbusExecutionException | ModbusTimeoutException | ModbusResponseException e) {
                         throw new RuntimeException(e);
                     }
@@ -147,7 +148,8 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
                 AttributeFilters.setValue((ctx, value) ->
                 {
                     try {
-                        poller.writeValue(address.functionCode(), address.register(), value.getValue());
+                        int unitId = (address.unitId().isPresent()) ? address.unitId().getAsInt() : 0;
+                        poller.writeValue(unitId, address.functionCode(), address.register(), value.getValue());
                     } catch (ModbusExecutionException | ModbusTimeoutException | ModbusResponseException e) {
                         throw new RuntimeException(e);
                     }

@@ -71,45 +71,45 @@ class ModbusPoller {
         return status;
     }
 
-    public void writeValue(String funcCode, int register, Variant value) throws ModbusExecutionException, ModbusTimeoutException, ModbusResponseException {
+    public void writeValue(int unitId, String funcCode, int register, Variant value) throws ModbusExecutionException, ModbusTimeoutException, ModbusResponseException {
         Object raw = value.getValue();
         if (!(raw instanceof Number n)) {
             throw new IllegalArgumentException("Not a number: " + value.getValue());
         }
 
         switch (funcCode.toUpperCase(Locale.ROOT)) {
-            case "C" -> client.writeSingleCoil(1,
+            case "C" -> client.writeSingleCoil(unitId,
                     new WriteSingleCoilRequest(register, n.longValue() != 0));
-            case "HR" -> client.writeSingleRegister(1,
+            case "HR" -> client.writeSingleRegister(unitId,
                     new WriteSingleRegisterRequest(register, (int) n.longValue()));
-            case "HRF" -> client.writeMultipleRegisters(1,
+            case "HRF" -> client.writeMultipleRegisters(unitId,
                     new WriteMultipleRegistersRequest(register, 2, fromFloat(n.floatValue())));
-            case "HRD" -> client.writeMultipleRegisters(1,
+            case "HRD" -> client.writeMultipleRegisters(unitId,
                     new WriteMultipleRegistersRequest(register, 4, fromDouble(n.doubleValue())));
             default -> throw new IllegalArgumentException(
                     "Unknown code or code does not support writing: " + funcCode);
         }
     }
 
-    public DataValue getTrackedValue(String funcCode, int register)
+    public DataValue getTrackedValue(int unitId, String funcCode, int register)
             throws ModbusExecutionException, ModbusTimeoutException, ModbusResponseException {
 
         Object value = switch (funcCode.toUpperCase(Locale.ROOT)) {
-            case "C" -> firstBit(client.readCoils(1,
+            case "C" -> firstBit(client.readCoils(unitId,
                     new ReadCoilsRequest(register, 1)).coils());
-            case "DI" -> firstBit(client.readDiscreteInputs(1,
+            case "DI" -> firstBit(client.readDiscreteInputs(unitId,
                     new ReadDiscreteInputsRequest(register, 1)).inputs());
-            case "HR" -> toUInt(client.readHoldingRegisters(1,
+            case "HR" -> toUInt(client.readHoldingRegisters(unitId,
                     new ReadHoldingRegistersRequest(register, 1)).registers());
-            case "IR" -> toUInt(client.readInputRegisters(1,
+            case "IR" -> toUInt(client.readInputRegisters(unitId,
                     new ReadInputRegistersRequest(register, 1)).registers());
-            case "HRF" -> toFloat(client.readHoldingRegisters(1,
+            case "HRF" -> toFloat(client.readHoldingRegisters(unitId,
                     new ReadHoldingRegistersRequest(register, 2)).registers());
-            case "IRF" -> toFloat(client.readInputRegisters(1,
+            case "IRF" -> toFloat(client.readInputRegisters(unitId,
                     new ReadInputRegistersRequest(register, 2)).registers());
-            case "HRD" -> toDouble(client.readHoldingRegisters(1,
+            case "HRD" -> toDouble(client.readHoldingRegisters(unitId,
                     new ReadHoldingRegistersRequest(register, 4)).registers());
-            case "IRD" -> toDouble(client.readInputRegisters(1,
+            case "IRD" -> toDouble(client.readInputRegisters(unitId,
                     new ReadInputRegistersRequest(register, 4)).registers());
             default -> throw new IllegalArgumentException("Unknown code: " + funcCode);
         };
