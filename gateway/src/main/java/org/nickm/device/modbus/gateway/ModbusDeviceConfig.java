@@ -25,6 +25,15 @@ public record ModbusDeviceConfig(General general) {
             @DefaultValue("e.g. 10.10.20.170")
             @Required
             @Description("The host of your Modbus device")
-            String host) {
+            String host,
+
+            @FormCategory("GENERAL")
+            @Label("Port*")
+            @FormField(FormFieldType.NUMBER)
+            @DefaultValue("502")
+            @Required
+            @Description("Port of your Modbus device.")
+            int port
+    ) {
     }
 }

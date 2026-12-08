@@ -33,7 +33,7 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
 
     private final Logger logger = LoggerFactory.getLogger(getClass());
 
-    private final ModbusPoller poller = new ModbusPoller("localhost", 502);
+    private final ModbusPoller poller = new ModbusPoller();
     private final SubscriptionModel subscriptionModel;
 
     private final DeviceContext context;
@@ -60,7 +60,7 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
     private void onStartup() {
         // create a basic tag updater service, let the gateway run it separately from UA subscription
         // management
-        poller.start();
+        poller.start(config.general().host(), config.general().port());
 
         // create a folder node for our configured device
         UaFolderNode rootNode = new UaFolderNode(

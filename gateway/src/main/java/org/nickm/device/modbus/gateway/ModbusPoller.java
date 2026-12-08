@@ -21,21 +21,16 @@ import static org.eclipse.milo.opcua.stack.core.types.builtin.unsigned.Unsigned.
 class ModbusPoller {
 
     private final Logger logger = LoggerFactory.getLogger(getClass());
-
-    private final String host;
-    private final int port;
-
+    
     private ModbusTcpClient client;
     private AutoCloseable connection;
     private volatile String status = "stopped";
 
 
-    public ModbusPoller(String host, int port) {
-        this.host = host;
-        this.port = port;
+    public ModbusPoller() {
     }
 
-    public void start() {
+    public void start(String host, int port) {
         try {
             NettyTcpClientTransport transport = NettyTcpClientTransport.create(cfg -> {
                 cfg.setHostname(host);
