@@ -1,19 +1,16 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Button,
-  ButtonColorClasses,
+  DrawerTemplate,
+  Drawer,
   // @ts-ignore
 } from "@inductiveautomation/ignition-web-ui";
-import { Add, AddSmall, Reset } from "@inductiveautomation/ignition-icons";
-import { increment, addTwo, reset } from "../../features/counter/counter";
-import { useSelector, useDispatch } from "react-redux";
 import { useGetInfoQuery } from "./HelloIgnition.service";
 import "./_styles.scss";
 
-const HelloIgnitionPage = () => {
-  const dispatch = useDispatch();
+const HelloIgnitionPage = ({ removeMenuComponent, row }: any) => {
+  const [open, setOpen] = useState(false);
   // @ts-ignore
-  const count = useSelector((state) => state.counter);
 
   const { data, isLoading, error } = useGetInfoQuery("info", {
     selectFromResult: ({ data, isLoading, error }) => ({
@@ -29,51 +26,54 @@ const HelloIgnitionPage = () => {
     }
   }, [error]);
 
+  useEffect(() => {
+    setOpen(true);
+  }, []);
+
+  const close = () => {
+    setOpen(false);
+    setTimeout(() => removeMenuComponent?.(), 300);
+  };
+
   return (
-    <div className="main-content">
-      <p>Hello Ignition</p>
-
-      <h3>Counter: {count}</h3>
-
-      <div className="button-container">
-        <Button
-          onClick={() => dispatch(increment())}
-          colorClass={ButtonColorClasses.SECONDARY}
-          endIcon={<AddSmall height={16} width={16} data-icon="add-small" />}
+    <>
+      <Drawer anchor="right" id="storybook-drawer" open={open} onClose={close}>
+        <DrawerTemplate
+          id="storybook-drawer-template"
+          onCancel={function noRefCheck() {}}
+          onClose={function noRefCheck() {}}
+          onComplete={function noRefCheck() {}}
+          onPrevious={function noRefCheck() {}}
+          onTabChange={function noRefCheck() {}}
+          path={["Parent"]}
+          selectedTab="one"
+          tabs={[
+            {
+              label: "Item One",
+              value: "one",
+            },
+            {
+              label: "Item Two",
+              value: "two",
+            },
+            {
+              label: "Item Three",
+              value: "three",
+            },
+          ]}
         >
-          Increment
-        </Button>
-
-        <Button
-          onClick={() => dispatch(addTwo())}
-          colorClass={ButtonColorClasses.SECONDARY}
-          endIcon={<Add height={16} width={16} data-icon="add" />}
-        >
-          Add Two
-        </Button>
-
-        <Button
-          onClick={() => dispatch(reset())}
-          colorClass={ButtonColorClasses.SECONDARY}
-          endIcon={<Reset height={16} width={16} data-icon="reset" />}
-        >
-          Reset
-        </Button>
-      </div>
-
-      <div className="info">
-        {data && !isLoading ? (
-          <div>
-            <p>Name: {data.name}</p>
-            <p>Username: {data.username}</p>
-            <p>Email: {data.email}</p>
-            <p>Phone: {data.phone}</p>
+          <div
+            style={{
+              background: "#F2E9F5",
+              border: "2px dashed #7E29A3",
+              height: "1000px",
+            }}
+          >
+            <span>Parent Content: one</span>
           </div>
-        ) : (
-          <p>...Loading</p>
-        )}
-      </div>
-    </div>
+        </DrawerTemplate>
+      </Drawer>
+    </>
   );
 };
 

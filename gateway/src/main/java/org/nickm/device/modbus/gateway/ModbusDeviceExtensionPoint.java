@@ -56,7 +56,9 @@ public class ModbusDeviceExtensionPoint extends DeviceExtensionPoint<ModbusDevic
         errors.check(config.general().tagCount() > 0, "Tag Count must be positive");
     }
 
-    SystemJsModule jsModule = new SystemJsModule(MODULE_ID, "/res/test/path/to/helloIgnition.js");
+    SystemJsModule jsModule =
+            new SystemJsModule(MODULE_ID,
+                    "/res/web-ui-test/helloIgnition.js");
 
     @Override
     public List<MenuAction> getMenuActions() {
