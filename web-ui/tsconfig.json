@@ -1,5 +1,6 @@
 {
     "compilerOptions": {
+        "noUnusedParameters": false,
         "allowJs": false,
         "allowSyntheticDefaultImports": true,
         "baseUrl": "./lib",
@@ -29,7 +30,7 @@
         "noImplicitAny": false,
         "noImplicitReturns": false,
         "noImplicitThis": true,
-        "noUnusedLocals": true,
+        "noUnusedLocals": false,
         "outDir": "build/dist/",
         "preserveConstEnums": true,
         "pretty": true,
