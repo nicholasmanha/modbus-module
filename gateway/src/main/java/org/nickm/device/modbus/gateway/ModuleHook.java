@@ -2,6 +2,10 @@ package org.nickm.device.modbus.gateway;
 
 import com.inductiveautomation.ignition.common.BundleUtil;
 import com.inductiveautomation.ignition.common.licensing.LicenseState;
+import com.inductiveautomation.ignition.gateway.dataroutes.RouteGroup;
+import com.inductiveautomation.ignition.gateway.model.GatewayModule;
+import com.inductiveautomation.ignition.gateway.web.systemjs.SystemJsModule;
+import org.jspecify.annotations.NonNull;
 import org.nickm.device.modbus.gateway.settings.ModbusDeviceSettings;
 import com.inductiveautomation.ignition.gateway.config.migration.ExtensionPointRecordMigrationStrategy;
 import com.inductiveautomation.ignition.gateway.config.migration.IdbMigrationStrategy;
@@ -9,50 +13,96 @@ import com.inductiveautomation.ignition.gateway.model.GatewayContext;
 import com.inductiveautomation.ignition.gateway.opcua.server.api.AbstractDeviceModuleHook;
 import com.inductiveautomation.ignition.gateway.opcua.server.api.DeviceExtensionPoint;
 import com.inductiveautomation.ignition.gateway.opcua.server.api.DeviceSettingsRecord;
+
 import java.util.List;
+import java.util.Optional;
+
 
 @SuppressWarnings("unused")
 public class ModuleHook extends AbstractDeviceModuleHook {
 
-  @Override
-  public void setup(GatewayContext context) {
-    super.setup(context);
+    private static final @NonNull String MODULE_ID = "org.modbus.device.modbus.ModbusDevice";
 
-    BundleUtil.get().addBundle(ModbusDevice.class);
-  }
+    @Override
+    public void setup(GatewayContext context) {
+        super.setup(context);
 
-  @Override
-  public void startup(LicenseState activationState) {
-    super.startup(activationState);
-  }
+        BundleUtil.get().addBundle(ModbusDevice.class);
 
-  @Override
-  public void shutdown() {
-    super.shutdown();
+        GatewayModule module = context.getModuleManager().getModule(MODULE_ID);
 
-    BundleUtil.get().removeBundle(ModbusDevice.class);
-  }
+        SystemJsModule jsModule =
+                new SystemJsModule(MODULE_ID,
+                        "/res/web-ui-test/helloIgnition.js");
 
-  // ExampleDeviceExtensionPoint is referring to the class
-  // I think this function is used by the gateway to get its extension points?
-  @Override
-  protected List<DeviceExtensionPoint<?>> getDeviceExtensionPoints() {
-    return List.of(new ModbusDeviceExtensionPoint());
-  }
+        // note that we are adding the nav to the "home" section of the nav by using getHome(), but this can be added
+        // to different sections by using the appropriate method (IE: getPlatform(), getConnections(), getNetwork(), ect)
+        context.getWebResourceManager().getNavigationModel().getHome().addCategory("webuiwebpage", cat -> cat
+                .label("Web UI Webpage")
+                .addPage("Hello Ignition", page -> page
+                        .position(10)
+                        // Note the second parameter is the name of the JS component that was exported
+                        .mount("/hello-ignition", "HelloIgnition", jsModule)
+                )
+        );
+    }
 
-  @Override
-  public List<IdbMigrationStrategy> getRecordMigrationStrategies() {
-    @SuppressWarnings("deprecation")
-    var strategy =
-            ExtensionPointRecordMigrationStrategy.newBuilder(ModbusDeviceExtensionPoint.TYPE_ID)
-                    .resourceType(DeviceExtensionPoint.DEVICE_RESOURCE_TYPE)
-                    .profileMeta(DeviceSettingsRecord.META)
-                    .settingsRecordForeignKey(ModbusDeviceSettings.DEVICE_SETTINGS)
-                    .settingsMeta(ModbusDeviceSettings.META)
-                    .settingsEncoder(
-                            b -> b.withCustomFieldName(ModbusDeviceSettings.TAG_COUNT, "general.tagCount"))
-                    .build();
+    @Override
+    public void startup(LicenseState activationState) {
+        super.startup(activationState);
+    }
 
-    return List.of(strategy);
-  }
+    @Override
+    public void shutdown() {
+        super.shutdown();
+
+        BundleUtil.get().removeBundle(ModbusDevice.class);
+    }
+
+    // ExampleDeviceExtensionPoint is referring to the class
+    // I think this function is used by the gateway to get its extension points?
+    @Override
+    protected List<DeviceExtensionPoint<?>> getDeviceExtensionPoints() {
+        return List.of(new ModbusDeviceExtensionPoint());
+    }
+
+    @Override
+    public List<IdbMigrationStrategy> getRecordMigrationStrategies() {
+        @SuppressWarnings("deprecation")
+        var strategy =
+                ExtensionPointRecordMigrationStrategy.newBuilder(ModbusDeviceExtensionPoint.TYPE_ID)
+                        .resourceType(DeviceExtensionPoint.DEVICE_RESOURCE_TYPE)
+                        .profileMeta(DeviceSettingsRecord.META)
+                        .settingsRecordForeignKey(ModbusDeviceSettings.DEVICE_SETTINGS)
+                        .settingsMeta(ModbusDeviceSettings.META)
+                        .settingsEncoder(
+                                b -> b.withCustomFieldName(ModbusDeviceSettings.TAG_COUNT, "general.tagCount"))
+                        .build();
+
+        return List.of(strategy);
+    }
+
+    @Override
+    public Optional<String> getMountedResourceFolder() {
+        return Optional.of("mounted");
+    }
+
+    /**
+     * Provides a chance for the module to mount any route handlers it wants. These will be active at
+     * <tt>/data/module-id/*</tt> See {@link RouteGroup} for details. Will be called after startup().
+     */
+    @Override
+    public void mountRouteHandlers(RouteGroup routes) {
+
+    }
+
+    /**
+     * Used by the mounting underneath /res/module-id/* and /data/module-id/* as an alternate mounting path instead
+     * of your module id, if present.
+     */
+    @Override
+    public Optional<String> getMountPathAlias() {
+        return Optional.of("web-ui-test");
+    }
+
 }
