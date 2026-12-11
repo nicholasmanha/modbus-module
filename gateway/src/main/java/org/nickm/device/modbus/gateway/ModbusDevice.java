@@ -3,12 +3,15 @@ package org.nickm.device.modbus.gateway;
 import com.digitalpetri.modbus.exceptions.ModbusExecutionException;
 import com.digitalpetri.modbus.exceptions.ModbusResponseException;
 import com.digitalpetri.modbus.exceptions.ModbusTimeoutException;
+import com.inductiveautomation.ignition.common.gson.JsonObject;
+import com.inductiveautomation.ignition.gateway.dataroutes.RequestContext;
 import com.inductiveautomation.ignition.gateway.opcua.server.api.Device;
 import com.inductiveautomation.ignition.gateway.opcua.server.api.DeviceContext;
 
 import java.util.List;
 import java.util.Locale;
 
+import jakarta.servlet.http.HttpServletResponse;
 import org.eclipse.milo.opcua.sdk.core.AccessLevel;
 import org.eclipse.milo.opcua.sdk.core.Reference;
 import org.eclipse.milo.opcua.sdk.server.ManagedAddressSpaceWithLifecycle;
@@ -155,6 +158,14 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
                     }
                 })
         );
+    }
+
+    public static JsonObject fetchTagCount(RequestContext req, HttpServletResponse res) {
+
+
+        JsonObject json = new JsonObject();
+        json.addProperty("tagCount", "test");
+        return json;
     }
 
     @Override

@@ -8,17 +8,39 @@ import {
 import { useGetInfoQuery } from "./HelloIgnition.service";
 import "./_styles.scss";
 
+type RegisterAlias = {
+  name: string;
+  project: string;
+  readFn: string;
+  writeFn?: string | null;
+  dataType: string;
+};
+
 const HelloIgnitionPage = ({ removeMenuComponent, row }: any) => {
   const [open, setOpen] = useState(false);
+  const [device, setDevice] = useState("MyDevice");
+  const [aliases, setAliases] = useState<RegisterAlias[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   // @ts-ignore
 
-  const { data, isLoading, error } = useGetInfoQuery("info", {
-    selectFromResult: ({ data, isLoading, error }) => ({
-      data,
-      isLoading,
-      error,
-    }),
-  });
+  const load = async (name: string) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch(
+        `/data/web-ui-test/devices/${encodeURIComponent(name)}/aliases`,
+        { headers: { Accept: "application/json" } }
+      );
+      if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+      setAliases(await res.json());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setAliases([]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (error) {
@@ -28,6 +50,7 @@ const HelloIgnitionPage = ({ removeMenuComponent, row }: any) => {
 
   useEffect(() => {
     setOpen(true);
+    load(device);
   }, []);
 
   const close = () => {
@@ -62,14 +85,27 @@ const HelloIgnitionPage = ({ removeMenuComponent, row }: any) => {
             },
           ]}
         >
-          <div
-            style={{
-              background: "#F2E9F5",
-              border: "2px dashed #7E29A3",
-              height: "1000px",
-            }}
-          >
-            <span>Parent Content: one</span>
+          <div>
+            {aliases.map((a) => (
+              <tr key={a.name}>
+                <td style={{ padding: 6 }}>{a.name}</td>
+                <td style={{ padding: 6 }}>{a.project}</td>
+                <td style={{ padding: 6 }}>
+                  <code>{a.readFn}</code>
+                </td>
+                <td style={{ padding: 6 }}>
+                  {a.writeFn ? <code>{a.writeFn}</code> : <em>read-only</em>}
+                </td>
+                <td style={{ padding: 6 }}>{a.dataType}</td>
+              </tr>
+            ))}
+            {!loading && !error && aliases.length === 0 && (
+              <tr>
+                <td colSpan={5} style={{ padding: 6 }}>
+                  <em>No aliases</em>
+                </td>
+              </tr>
+            )}
           </div>
         </DrawerTemplate>
       </Drawer>

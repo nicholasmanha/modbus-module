@@ -1,11 +1,15 @@
 package org.nickm.device.modbus.gateway;
 
 import com.inductiveautomation.ignition.common.BundleUtil;
+import com.inductiveautomation.ignition.common.gson.Gson;
 import com.inductiveautomation.ignition.common.licensing.LicenseState;
+import com.inductiveautomation.ignition.gateway.dataroutes.HttpMethod;
+import com.inductiveautomation.ignition.gateway.dataroutes.PermissionType;
 import com.inductiveautomation.ignition.gateway.dataroutes.RouteGroup;
 import com.inductiveautomation.ignition.gateway.model.GatewayModule;
 import com.inductiveautomation.ignition.gateway.web.systemjs.SystemJsModule;
 import org.jspecify.annotations.NonNull;
+import org.nickm.device.modbus.gateway.alias.RegisterAlias;
 import org.nickm.device.modbus.gateway.settings.ModbusDeviceSettings;
 import com.inductiveautomation.ignition.gateway.config.migration.ExtensionPointRecordMigrationStrategy;
 import com.inductiveautomation.ignition.gateway.config.migration.IdbMigrationStrategy;
@@ -14,7 +18,9 @@ import com.inductiveautomation.ignition.gateway.opcua.server.api.AbstractDeviceM
 import com.inductiveautomation.ignition.gateway.opcua.server.api.DeviceExtensionPoint;
 import com.inductiveautomation.ignition.gateway.opcua.server.api.DeviceSettingsRecord;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 
@@ -22,6 +28,7 @@ import java.util.Optional;
 public class ModuleHook extends AbstractDeviceModuleHook {
 
     private static final @NonNull String MODULE_ID = "org.modbus.device.modbus.ModbusDevice";
+    private final Gson gson = new Gson();
 
     @Override
     public void setup(GatewayContext context) {
@@ -93,7 +100,21 @@ public class ModuleHook extends AbstractDeviceModuleHook {
      */
     @Override
     public void mountRouteHandlers(RouteGroup routes) {
-
+        routes.newRoute("/devices/:name/aliases")
+                .type(RouteGroup.TYPE_JSON)
+                .method(HttpMethod.GET)
+                .requirePermission(PermissionType.READ)
+                .handler((req, res) -> {
+                    String device = req.getParameter("name");
+                    return List.of(
+                            new RegisterAlias("PumpSpeed", "TestProject", "aliases.pump.readSpeed", "aliases.pump.writeSpeed", "Float"),
+                            new RegisterAlias("PumpRunning", "TestProject", "aliases.pump.readRunning", null, "Boolean"),
+                            new RegisterAlias("TankLevel", "TestProject", "aliases.tank.readLevel", null, "Int32"),
+                            new RegisterAlias("DeviceName", device, "aliases.debug.read", null, "String")
+                    );
+                })
+                .renderer(gson::toJson)
+                .mount();
     }
 
     /**
