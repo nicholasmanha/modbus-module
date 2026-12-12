@@ -8,6 +8,7 @@ import com.inductiveautomation.ignition.gateway.dataroutes.RequestContext;
 import com.inductiveautomation.ignition.gateway.opcua.server.api.Device;
 import com.inductiveautomation.ignition.gateway.opcua.server.api.DeviceContext;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -29,6 +30,7 @@ import org.eclipse.milo.opcua.stack.core.types.enumerated.TimestampsToReturn;
 import org.eclipse.milo.opcua.stack.core.types.structured.ReadValueId;
 import org.eclipse.milo.opcua.stack.core.types.structured.ViewDescription;
 import org.eclipse.milo.opcua.stack.core.types.structured.WriteValue;
+import org.nickm.device.modbus.gateway.alias.RegisterAlias;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -41,6 +43,7 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
 
     private final DeviceContext context;
     private final ModbusDeviceConfig config;
+    private volatile List<RegisterAlias> aliases = List.of();
 
     public ModbusDevice(DeviceContext context, ModbusDeviceConfig config) {
         super(context.getServer());
@@ -58,6 +61,10 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
     @Override
     public String getStatus() {
         return poller.getStatus();
+    }
+
+    public List<RegisterAlias> getAliases() {
+        return aliases;
     }
 
     private void onStartup() {
@@ -158,6 +165,11 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
                     }
                 })
         );
+    }
+
+    public synchronized void reloadAliases(List<RegisterAlias> newAliases) {
+        this.aliases = List.copyOf(newAliases);
+        logger.info("reloadAliases: now {} aliases", this.aliases.size());
     }
 
     @Override

@@ -10,6 +10,7 @@ import com.inductiveautomation.ignition.gateway.dataroutes.RouteGroup;
 import com.inductiveautomation.ignition.gateway.model.GatewayModule;
 import com.inductiveautomation.ignition.gateway.web.systemjs.SystemJsModule;
 import org.jspecify.annotations.NonNull;
+import org.nickm.device.modbus.gateway.alias.DeviceRegistry;
 import org.nickm.device.modbus.gateway.alias.RegisterAlias;
 import org.nickm.device.modbus.gateway.settings.ModbusDeviceSettings;
 import com.inductiveautomation.ignition.gateway.config.migration.ExtensionPointRecordMigrationStrategy;
@@ -32,7 +33,7 @@ public class ModuleHook extends AbstractDeviceModuleHook {
 
     private static final @NonNull String MODULE_ID = "org.modbus.device.modbus.ModbusDevice";
     private final Gson gson = new Gson();
-    private volatile List<RegisterAlias> aliases = List.of();
+
 
     @Override
     public void setup(GatewayContext context) {
@@ -110,7 +111,11 @@ public class ModuleHook extends AbstractDeviceModuleHook {
                 .requirePermission(PermissionType.READ)
                 .handler((req, res) -> {
                     String device = req.getParameter("name");
-                    return aliases;
+                    if (DeviceRegistry.get(device).isPresent()) {
+                        return DeviceRegistry.get(device).get().getAliases();
+                    } else {
+                        return List.of();
+                    }
                 })
                 .renderer(gson::toJson)
                 .mount();
@@ -134,13 +139,15 @@ public class ModuleHook extends AbstractDeviceModuleHook {
                     if (aliases == null) aliases = List.of();
 
                     final List<RegisterAlias> saved = aliases;
-                    synchronized (this) {
-                        List<RegisterAlias> updated = new ArrayList<>(this.aliases);
-                        updated.addAll(saved);
-                        this.aliases = List.copyOf(updated);
-                    }
+                    boolean applied = DeviceRegistry.get(device)
+                            .map(d -> {
+                                d.reloadAliases(saved);
+                                return true;
+                            })
+                            .orElse(false);
 
-                    return Map.of("success", true);
+                    return Map.of("success", true, "applied", applied);
+
                 })
                 .renderer(gson::toJson)
                 .mount();
