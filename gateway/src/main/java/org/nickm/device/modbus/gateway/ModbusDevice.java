@@ -160,14 +160,6 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
         );
     }
 
-    public static JsonObject fetchTagCount(RequestContext req, HttpServletResponse res) {
-
-
-        JsonObject json = new JsonObject();
-        json.addProperty("tagCount", "test");
-        return json;
-    }
-
     @Override
     public List<DataValue> read(ReadContext ctx, Double maxAge, TimestampsToReturn timestamps,
                                 List<ReadValueId> readValueIds) {

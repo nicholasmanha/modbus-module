@@ -2,6 +2,7 @@ package org.nickm.device.modbus.gateway;
 
 import com.inductiveautomation.ignition.common.BundleUtil;
 import com.inductiveautomation.ignition.common.gson.Gson;
+import com.inductiveautomation.ignition.common.gson.reflect.TypeToken;
 import com.inductiveautomation.ignition.common.licensing.LicenseState;
 import com.inductiveautomation.ignition.gateway.dataroutes.HttpMethod;
 import com.inductiveautomation.ignition.gateway.dataroutes.PermissionType;
@@ -18,10 +19,12 @@ import com.inductiveautomation.ignition.gateway.opcua.server.api.AbstractDeviceM
 import com.inductiveautomation.ignition.gateway.opcua.server.api.DeviceExtensionPoint;
 import com.inductiveautomation.ignition.gateway.opcua.server.api.DeviceSettingsRecord;
 
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentMap;
 
 
 @SuppressWarnings("unused")
@@ -29,6 +32,7 @@ public class ModuleHook extends AbstractDeviceModuleHook {
 
     private static final @NonNull String MODULE_ID = "org.modbus.device.modbus.ModbusDevice";
     private final Gson gson = new Gson();
+    private volatile List<RegisterAlias> aliases = List.of();
 
     @Override
     public void setup(GatewayContext context) {
@@ -106,15 +110,41 @@ public class ModuleHook extends AbstractDeviceModuleHook {
                 .requirePermission(PermissionType.READ)
                 .handler((req, res) -> {
                     String device = req.getParameter("name");
-                    return List.of(
-                            new RegisterAlias("PumpSpeed", "TestProject", "aliases.pump.readSpeed", "aliases.pump.writeSpeed", "Float"),
-                            new RegisterAlias("PumpRunning", "TestProject", "aliases.pump.readRunning", null, "Boolean"),
-                            new RegisterAlias("TankLevel", "TestProject", "aliases.tank.readLevel", null, "Int32"),
-                            new RegisterAlias("DeviceName", device, "aliases.debug.read", null, "String")
-                    );
+                    return aliases;
                 })
                 .renderer(gson::toJson)
                 .mount();
+
+        routes.newRoute("/devices/:name/aliases")
+                .type(RouteGroup.TYPE_JSON)
+                .method(HttpMethod.PUT)
+                .requirePermission(PermissionType.WRITE)
+                .handler((req, res) -> {
+                    String device = "test";
+
+                    List<RegisterAlias> aliases;
+                    try {
+                        aliases = gson.fromJson(req.readBody(),
+                                new TypeToken<List<RegisterAlias>>() {
+                                }.getType());
+                    } catch (Exception e) {
+                        res.setStatus(400);
+                        return Map.of("success", false, "message", "Invalid JSON: " + e.getMessage());
+                    }
+                    if (aliases == null) aliases = List.of();
+
+                    final List<RegisterAlias> saved = aliases;
+                    synchronized (this) {
+                        List<RegisterAlias> updated = new ArrayList<>(this.aliases);
+                        updated.addAll(saved);
+                        this.aliases = List.copyOf(updated);
+                    }
+
+                    return Map.of("success", true);
+                })
+                .renderer(gson::toJson)
+                .mount();
+
     }
 
     /**

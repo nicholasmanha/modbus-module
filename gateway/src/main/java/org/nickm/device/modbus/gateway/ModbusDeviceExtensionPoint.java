@@ -63,8 +63,8 @@ public class ModbusDeviceExtensionPoint extends DeviceExtensionPoint<ModbusDevic
     @Override
     public List<MenuAction> getMenuActions() {
         return List.of(new MenuAction(
-                "Register Alias's",
-                "Add Register Alias's",
+                "Register Aliases",
+                "Add Register Aliases",
                 new ReactComponentInfo("HelloIgnition", jsModule)));
     }
 }
