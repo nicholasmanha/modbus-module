@@ -10,6 +10,7 @@ import com.inductiveautomation.ignition.gateway.dataroutes.RouteGroup;
 import com.inductiveautomation.ignition.gateway.model.GatewayModule;
 import com.inductiveautomation.ignition.gateway.web.systemjs.SystemJsModule;
 import org.jspecify.annotations.NonNull;
+import org.nickm.device.modbus.gateway.alias.AliasStore;
 import org.nickm.device.modbus.gateway.alias.DeviceRegistry;
 import org.nickm.device.modbus.gateway.alias.RegisterAlias;
 import org.nickm.device.modbus.gateway.settings.ModbusDeviceSettings;
@@ -23,11 +24,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentMap;
 
 
 @SuppressWarnings("unused")
@@ -36,11 +35,12 @@ public class ModuleHook extends AbstractDeviceModuleHook {
     private static final @NonNull String MODULE_ID = "org.modbus.device.modbus.ModbusDevice";
     private final Gson gson = new Gson();
     private final Logger logger = LoggerFactory.getLogger(getClass());
+    private AliasStore aliasStore;
 
     @Override
     public void setup(GatewayContext context) {
         super.setup(context);
-
+        aliasStore = new AliasStore(context);
         BundleUtil.get().addBundle(ModbusDevice.class);
 
         GatewayModule module = context.getModuleManager().getModule(MODULE_ID);
@@ -142,6 +142,8 @@ public class ModuleHook extends AbstractDeviceModuleHook {
                         }
                         if (aliases == null) aliases = List.of();
                         logger.info("PUT aliases for '{}': parsed {} aliases", device, aliases.size());
+
+                        aliasStore.save(device, aliases);
 
                         final List<RegisterAlias> saved = aliases;
                         boolean applied = DeviceRegistry.get(device)
