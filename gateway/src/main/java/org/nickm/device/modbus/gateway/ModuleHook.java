@@ -127,29 +127,37 @@ public class ModuleHook extends AbstractDeviceModuleHook {
                 .method(HttpMethod.PUT)
                 .requirePermission(PermissionType.WRITE)
                 .handler((req, res) -> {
-
-                    String device = "test";
-
-                    List<RegisterAlias> aliases;
                     try {
-                        aliases = gson.fromJson(req.readBody(),
-                                new TypeToken<List<RegisterAlias>>() {
-                                }.getType());
+                        String device = req.getParameter("name");
+
+                        List<RegisterAlias> aliases;
+                        try {
+                            aliases = gson.fromJson(req.readBody(),
+                                    new TypeToken<List<RegisterAlias>>() {
+                                    }.getType());
+                        } catch (Exception e) {
+                            logger.error("PUT aliases: could not parse body", e);
+                            res.setStatus(400);
+                            return Map.of("success", false, "message", "Invalid JSON: " + e.getMessage());
+                        }
+                        if (aliases == null) aliases = List.of();
+                        logger.info("PUT aliases for '{}': parsed {} aliases", device, aliases.size());
+
+                        final List<RegisterAlias> saved = aliases;
+                        boolean applied = DeviceRegistry.get(device)
+                                .map(d -> {
+                                    d.reloadAliases(saved);
+                                    return true;
+                                })
+                                .orElse(false);
+
+                        return Map.of("success", true, "applied", applied);
+
                     } catch (Exception e) {
-                        res.setStatus(400);
-                        return Map.of("success", false, "message", "Invalid JSON: " + e.getMessage());
+                        logger.error("PUT aliases failed", e);
+                        res.setStatus(500);
+                        return Map.of("success", false, "message", String.valueOf(e));
                     }
-                    if (aliases == null) aliases = List.of();
-
-                    final List<RegisterAlias> saved = aliases;
-                    boolean applied = DeviceRegistry.get(device)
-                            .map(d -> {
-                                d.reloadAliases(saved);
-                                return true;
-                            })
-                            .orElse(false);
-                    return Map.of("success", true, "applied", applied);
-
                 })
                 .renderer(gson::toJson)
                 .mount();
