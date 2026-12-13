@@ -8,19 +8,30 @@ import {
 } from "@inductiveautomation/ignition-web-ui";
 import "./_styles.scss";
 
+// Shape the server stores and returns
 type RegisterAlias = {
   name: string;
+  unitId: number | null;
+  functionCode: string;
+  address: number;
+  count: number;
   project: string;
   readFn: string;
   writeFn?: string | null;
   dataType: string;
 };
 
-// rowId is only used by React; it is stripped before saving
-type Row = RegisterAlias & { rowId: number };
+type FieldKey = keyof RegisterAlias;
 
-const FIELDS: { key: keyof RegisterAlias; label: string }[] = [
+// While editing, every field is a string. rowId is only used by React.
+type Row = { rowId: number } & Record<FieldKey, string>;
+
+const FIELDS: { key: FieldKey; label: string; numeric?: boolean }[] = [
   { key: "name", label: "Name" },
+  { key: "unitId", label: "Unit ID", numeric: true },
+  { key: "functionCode", label: "Function code" },
+  { key: "address", label: "Address", numeric: true },
+  { key: "count", label: "# Registers", numeric: true },
   { key: "project", label: "Project" },
   { key: "readFn", label: "Read function" },
   { key: "writeFn", label: "Write function" },
@@ -52,10 +63,41 @@ const HelloIgnitionPage = ({ removeMenuComponent, row }: any) => {
   const [error, setError] = useState<string | null>(null);
   const nextId = useRef(0);
 
-  const toRow = (alias: RegisterAlias): Row => ({
-    ...alias,
+  // server alias -> editable row (everything becomes a string)
+  const toRow = (alias: Partial<RegisterAlias>): Row => ({
     rowId: nextId.current++,
+    name: alias.name ?? "",
+    unitId: alias.unitId == null ? "" : String(alias.unitId),
+    functionCode: alias.functionCode ?? "HR",
+    address: alias.address == null ? "" : String(alias.address),
+    count: alias.count == null ? "1" : String(alias.count),
+    project: alias.project ?? "",
+    readFn: alias.readFn ?? "",
+    writeFn: alias.writeFn ?? "",
+    dataType: alias.dataType ?? "",
   });
+
+  // editable row -> server alias; throws a readable error on bad numbers
+  const toAlias = (r: Row, index: number): RegisterAlias => {
+    const where = `Row ${index + 1}${r.name ? ` (${r.name})` : ""}`;
+    const int = (value: string, label: string) => {
+      const n = Number(value);
+      if (value.trim() === "" || !Number.isInteger(n))
+        throw new Error(`${where}: ${label} must be a whole number`);
+      return n;
+    };
+    return {
+      name: r.name.trim(),
+      unitId: r.unitId.trim() === "" ? null : int(r.unitId, "Unit ID"),
+      functionCode: r.functionCode.trim().toUpperCase(),
+      address: int(r.address, "Address"),
+      count: int(r.count, "# Registers"),
+      project: r.project.trim(),
+      readFn: r.readFn.trim(),
+      writeFn: r.writeFn.trim() ? r.writeFn.trim() : null,
+      dataType: r.dataType.trim(),
+    };
+  };
 
   const load = async () => {
     setLoading(true);
@@ -79,10 +121,7 @@ const HelloIgnitionPage = ({ removeMenuComponent, row }: any) => {
     setSaving(true);
     setError(null);
     try {
-      const body: RegisterAlias[] = rows.map(({ rowId, ...alias }) => ({
-        ...alias,
-        writeFn: alias.writeFn?.trim() ? alias.writeFn : null,
-      }));
+      const body: RegisterAlias[] = rows.map(toAlias); // may throw on bad numbers
       const csrfToken = await getCsrfToken();
       const res = await fetch(aliasUrl(device), {
         method: "PUT",
@@ -104,16 +143,12 @@ const HelloIgnitionPage = ({ removeMenuComponent, row }: any) => {
     }
   };
 
-  const update = (rowId: number, key: keyof RegisterAlias, value: string) =>
+  const update = (rowId: number, key: FieldKey, value: string) =>
     setRows((current) =>
       current.map((r) => (r.rowId === rowId ? { ...r, [key]: value } : r))
     );
 
-  const addRow = () =>
-    setRows((current) => [
-      ...current,
-      toRow({ name: "", project: "", readFn: "", writeFn: "", dataType: "" }),
-    ]);
+  const addRow = () => setRows((current) => [...current, toRow({})]);
 
   const removeRow = (rowId: number) =>
     setRows((current) => current.filter((r) => r.rowId !== rowId));
@@ -145,54 +180,56 @@ const HelloIgnitionPage = ({ removeMenuComponent, row }: any) => {
           {error && <div role="alert">{error}</div>}
           {loading && <em>Loading...</em>}
 
-          <table>
-            <thead>
-              <tr>
-                {FIELDS.map((f) => (
-                  <th key={f.key} style={{ padding: 6 }}>
-                    {f.label}
-                  </th>
-                ))}
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.rowId}>
-                  {FIELDS.map((f) => (
-                    <td key={f.key} style={{ padding: 6 }}>
-                      <TextInput
-                        id={`alias-${row.rowId}-${f.key}`}
-                        value={row[f.key] ?? ""}
-                        onChange={(e: any) =>
-                          update(
-                            row.rowId,
-                            f.key,
-                            e?.target ? e.target.value : e
-                          )
-                        }
-                        onAdornmentClick={() => {}}
-                        onBlur={() => {}}
-                        onFocus={() => {}}
-                        onKeyDown={() => {}}
-                        onKeyUp={() => {}}
-                      />
-                    </td>
-                  ))}
-                  <td>
-                    <Button onClick={() => removeRow(row.rowId)}>Remove</Button>
-                  </td>
-                </tr>
-              ))}
-              {!loading && loaded && rows.length === 0 && (
+          <div style={{ overflowX: "auto" }}>
+            <table>
+              <thead>
                 <tr>
-                  <td colSpan={6} style={{ padding: 6 }}>
-                    <em>No aliases</em>
-                  </td>
+                  {FIELDS.map((f) => (
+                    <th key={f.key} style={{ padding: 6 }}>
+                      {f.label}
+                    </th>
+                  ))}
+                  <th />
                 </tr>
-              )}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.rowId}>
+                    {FIELDS.map((f) => (
+                      <td key={f.key} style={{ padding: 6 }}>
+                        <TextInput
+                          id={`alias-${r.rowId}-${f.key}`}
+                          value={r[f.key] ?? ""}
+                          onChange={(e: any) =>
+                            update(
+                              r.rowId,
+                              f.key,
+                              e?.target ? e.target.value : e
+                            )
+                          }
+                          onAdornmentClick={() => {}}
+                          onBlur={() => {}}
+                          onFocus={() => {}}
+                          onKeyDown={() => {}}
+                          onKeyUp={() => {}}
+                        />
+                      </td>
+                    ))}
+                    <td>
+                      <Button onClick={() => removeRow(r.rowId)}>Remove</Button>
+                    </td>
+                  </tr>
+                ))}
+                {!loading && loaded && rows.length === 0 && (
+                  <tr>
+                    <td colSpan={FIELDS.length + 1} style={{ padding: 6 }}>
+                      <em>No aliases</em>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
 
           <Button onClick={addRow} disabled={!loaded || saving}>
             Add alias
