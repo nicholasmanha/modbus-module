@@ -41,7 +41,8 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
 
     private final ModbusPoller poller = new ModbusPoller();
     private final SubscriptionModel subscriptionModel;
-
+    private UaFolderNode rootNode;        // was a local in onStartup — keep it
+    private UaFolderNode aliasFolder;
     private final DeviceContext context;
     private final ModbusDeviceConfig config;
     private volatile List<RegisterAlias> aliases = List.of();
@@ -75,7 +76,7 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
         poller.start(config.general().host(), config.general().port());
 
         // create a folder node for our configured device
-        UaFolderNode rootNode = new UaFolderNode(
+        rootNode = new UaFolderNode(
                 getNodeContext(),
                 context.nodeId(context.getName()),
                 context.qualifiedName(String.format("[%s]", context.getName())),
@@ -92,6 +93,13 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
                 context.getRootNodeId().expanded(),
                 Reference.Direction.INVERSE
         ));
+        aliasFolder = new UaFolderNode(getNodeContext(),
+                context.nodeId("Aliases"),
+                context.qualifiedName("Aliases"),
+                new LocalizedText("Aliases"));
+        getNodeManager().addNode(aliasFolder);
+        aliasFolder.addReference(new Reference(aliasFolder.getNodeId(), NodeIds.Organizes,
+                rootNode.getNodeId().expanded(), Reference.Direction.INVERSE));
 
         // fire initial subscription creation
         onDataItemsCreated(
@@ -110,6 +118,7 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
         context.getGatewayContext()
                 .getExecutionManager()
                 .unRegister(ModbusDeviceExtensionPoint.TYPE_ID, context.getName());
+        DeviceRegistry.remove(context.getName());
         poller.close();
     }
 
