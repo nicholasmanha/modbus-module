@@ -55,6 +55,7 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
     private final ModbusDeviceConfig config;
     private volatile List<RegisterAlias> aliases = List.of();
     private final Map<String, DataValue> aliasValues = new ConcurrentHashMap<>();
+    private final Map<String, UaVariableNode> aliasNodes = new ConcurrentHashMap<>();
     private final ScheduledExecutorService aliasExecutor =
             Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "alias-poll"));
 
@@ -161,6 +162,7 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
         if (getNodeManager().containsNode(id)) return;
 
         String name = String.valueOf(id.getIdentifier());
+        if (name.contains("Aliases/")) return;
         ModbusAddress address = ModbusAddress.parse(name);
 
         UaVariableNode node = buildNode(id, name, dataTypeFor(address.functionCode()));
@@ -192,6 +194,8 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
     }
 
     public synchronized void reloadAliases(List<RegisterAlias> newAliases) {
+        aliasNodes.values().forEach(UaVariableNode::delete); // uses the UaVariableNode class's delete method to remove all nodes during a reload
+        aliasNodes.clear(); // clears the local node cache
         aliasValues.clear();
         for (RegisterAlias alias : newAliases) {
             OpcUaDataType type = OpcUaDataType.valueOf(alias.dataType());
@@ -213,6 +217,7 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
             getNodeManager().addNode(node);
             node.addReference(new Reference(node.getNodeId(), NodeIds.Organizes,
                     aliasFolder.getNodeId().expanded(), Reference.Direction.INVERSE));
+            aliasNodes.put(alias.name(), node);
         }
 
 
