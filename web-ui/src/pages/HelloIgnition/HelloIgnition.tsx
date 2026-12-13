@@ -41,9 +41,10 @@ const getCsrfToken = async (): Promise<string> => {
   return csrfToken;
 };
 
-const HelloIgnitionPage = ({ removeMenuComponent }: any) => {
+const HelloIgnitionPage = ({ removeMenuComponent, row }: any) => {
+  console.log("row:", row);
+  const device: string = row?.name ?? "test";
   const [open, setOpen] = useState(false);
-  const [device] = useState("MyDevice");
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
