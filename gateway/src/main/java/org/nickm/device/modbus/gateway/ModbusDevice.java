@@ -13,6 +13,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 import jakarta.servlet.http.HttpServletResponse;
 import org.eclipse.milo.opcua.sdk.core.AccessLevel;
@@ -38,6 +41,8 @@ import org.nickm.device.modbus.gateway.alias.RegisterAlias;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import static com.inductiveautomation.ignition.common.TypeUtilities.coerce;
+
 public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements Device {
 
     private final Logger logger = LoggerFactory.getLogger(getClass());
@@ -50,6 +55,9 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
     private final ModbusDeviceConfig config;
     private volatile List<RegisterAlias> aliases = List.of();
     private final Map<String, DataValue> aliasValues = new ConcurrentHashMap<>();
+    private final ScheduledExecutorService aliasExecutor =
+            Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "alias-poll"));
+
 
     public ModbusDevice(DeviceContext context, ModbusDeviceConfig config) {
         super(context.getServer());
@@ -104,7 +112,7 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
         getNodeManager().addNode(aliasFolder);
         aliasFolder.addReference(new Reference(aliasFolder.getNodeId(), NodeIds.Organizes,
                 rootNode.getNodeId().expanded(), Reference.Direction.INVERSE));
-
+        aliasExecutor.scheduleWithFixedDelay(this::pollAliases, 0, 1000, TimeUnit.MILLISECONDS);
         // fire initial subscription creation
         onDataItemsCreated(
                 context.getSubscriptionModel()
@@ -184,13 +192,14 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
     }
 
     public synchronized void reloadAliases(List<RegisterAlias> newAliases) {
+        aliasValues.clear();
         for (RegisterAlias alias : newAliases) {
             OpcUaDataType type = OpcUaDataType.valueOf(alias.dataType());
             UaVariableNode node = UaVariableNode.build(getNodeContext(), b ->
                     b.setNodeId(context.nodeId("Aliases/" + alias.name()))
                             .setBrowseName(context.qualifiedName(alias.name()))
                             .setDisplayName(new LocalizedText(alias.name()))
-                            .setDataType(OpcUaDataType.UInt32.getNodeId())
+                            .setDataType(type.getNodeId())
                             .setTypeDefinition(NodeIds.BaseDataVariableType)
                             .setAccessLevel(AccessLevel.READ_WRITE)
                             .setUserAccessLevel(AccessLevel.READ_WRITE)
@@ -212,6 +221,12 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
 
     private void writeAlias(RegisterAlias a, DataValue value) {
         aliasValues.put(a.name(), value);
+    }
+
+    private void pollAliases() {
+        for (RegisterAlias a : aliases) {
+            aliasValues.put(a.name(), new DataValue(new Variant(true)));
+        }
     }
 
     @Override
