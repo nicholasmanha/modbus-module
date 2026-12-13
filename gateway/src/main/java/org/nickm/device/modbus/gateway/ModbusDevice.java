@@ -11,6 +11,8 @@ import com.inductiveautomation.ignition.gateway.opcua.server.api.DeviceContext;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import jakarta.servlet.http.HttpServletResponse;
 import org.eclipse.milo.opcua.sdk.core.AccessLevel;
@@ -25,6 +27,7 @@ import org.eclipse.milo.opcua.sdk.server.util.SubscriptionModel;
 import org.eclipse.milo.opcua.stack.core.NodeIds;
 import org.eclipse.milo.opcua.stack.core.OpcUaDataType;
 import org.eclipse.milo.opcua.stack.core.StatusCodes;
+import org.eclipse.milo.opcua.stack.core.UaRuntimeException;
 import org.eclipse.milo.opcua.stack.core.types.builtin.*;
 import org.eclipse.milo.opcua.stack.core.types.enumerated.TimestampsToReturn;
 import org.eclipse.milo.opcua.stack.core.types.structured.ReadValueId;
@@ -46,6 +49,7 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
     private final DeviceContext context;
     private final ModbusDeviceConfig config;
     private volatile List<RegisterAlias> aliases = List.of();
+    private final Map<String, DataValue> aliasValues = new ConcurrentHashMap<>();
 
     public ModbusDevice(DeviceContext context, ModbusDeviceConfig config) {
         super(context.getServer());
@@ -180,7 +184,34 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
     }
 
     public synchronized void reloadAliases(List<RegisterAlias> newAliases) {
+        for (RegisterAlias alias : newAliases) {
+            OpcUaDataType type = OpcUaDataType.valueOf(alias.dataType());
+            UaVariableNode node = UaVariableNode.build(getNodeContext(), b ->
+                    b.setNodeId(context.nodeId("Aliases/" + alias.name()))
+                            .setBrowseName(context.qualifiedName(alias.name()))
+                            .setDisplayName(new LocalizedText(alias.name()))
+                            .setDataType(OpcUaDataType.UInt32.getNodeId())
+                            .setTypeDefinition(NodeIds.BaseDataVariableType)
+                            .setAccessLevel(AccessLevel.READ_WRITE)
+                            .setUserAccessLevel(AccessLevel.READ_WRITE)
+                            .build()
+            );
+            node.getFilterChain().addLast(
+                    AttributeFilters.getValue(ctx ->
+                            aliasValues.getOrDefault(alias.name(), new DataValue(StatusCodes.Bad_WaitingForInitialData))),
+                    AttributeFilters.setValue((ctx, value) -> writeAlias(alias, value)));
+
+            getNodeManager().addNode(node);
+            node.addReference(new Reference(node.getNodeId(), NodeIds.Organizes,
+                    aliasFolder.getNodeId().expanded(), Reference.Direction.INVERSE));
+        }
+
+
         this.aliases = List.copyOf(newAliases);
+    }
+
+    private void writeAlias(RegisterAlias a, DataValue value) {
+        aliasValues.put(a.name(), value);
     }
 
     @Override
