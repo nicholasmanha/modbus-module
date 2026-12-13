@@ -30,6 +30,7 @@ import org.eclipse.milo.opcua.stack.core.types.enumerated.TimestampsToReturn;
 import org.eclipse.milo.opcua.stack.core.types.structured.ReadValueId;
 import org.eclipse.milo.opcua.stack.core.types.structured.ViewDescription;
 import org.eclipse.milo.opcua.stack.core.types.structured.WriteValue;
+import org.nickm.device.modbus.gateway.alias.DeviceRegistry;
 import org.nickm.device.modbus.gateway.alias.RegisterAlias;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -68,6 +69,7 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
     }
 
     private void onStartup() {
+
         // create a basic tag updater service, let the gateway run it separately from UA subscription
         // management
         poller.start(config.general().host(), config.general().port());
@@ -96,7 +98,8 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
                 context.getSubscriptionModel()
                         .getDataItems(context.getName())
         );
-        logger.info("started up");
+        DeviceRegistry.add(context.getName(), this);
+
     }
 
     private void onShutdown() {
@@ -169,7 +172,6 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
 
     public synchronized void reloadAliases(List<RegisterAlias> newAliases) {
         this.aliases = List.copyOf(newAliases);
-        logger.info("reloadAliases: now {} aliases", this.aliases.size());
     }
 
     @Override
@@ -187,7 +189,6 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
 
     @Override
     public List<ReferenceResult> browse(BrowseContext ctx, ViewDescription view, List<NodeId> nodeIds) {
-        logger.info("browse: {}", nodeIds);
         return super.browse(ctx, view, nodeIds);
     }
 

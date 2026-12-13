@@ -19,6 +19,8 @@ import com.inductiveautomation.ignition.gateway.model.GatewayContext;
 import com.inductiveautomation.ignition.gateway.opcua.server.api.AbstractDeviceModuleHook;
 import com.inductiveautomation.ignition.gateway.opcua.server.api.DeviceExtensionPoint;
 import com.inductiveautomation.ignition.gateway.opcua.server.api.DeviceSettingsRecord;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 
 import java.util.ArrayList;
@@ -33,7 +35,7 @@ public class ModuleHook extends AbstractDeviceModuleHook {
 
     private static final @NonNull String MODULE_ID = "org.modbus.device.modbus.ModbusDevice";
     private final Gson gson = new Gson();
-
+    private final Logger logger = LoggerFactory.getLogger(getClass());
 
     @Override
     public void setup(GatewayContext context) {
@@ -125,6 +127,7 @@ public class ModuleHook extends AbstractDeviceModuleHook {
                 .method(HttpMethod.PUT)
                 .requirePermission(PermissionType.WRITE)
                 .handler((req, res) -> {
+
                     String device = "test";
 
                     List<RegisterAlias> aliases;
@@ -145,7 +148,6 @@ public class ModuleHook extends AbstractDeviceModuleHook {
                                 return true;
                             })
                             .orElse(false);
-
                     return Map.of("success", true, "applied", applied);
 
                 })
