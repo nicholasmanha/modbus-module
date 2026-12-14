@@ -36,6 +36,7 @@ import org.eclipse.milo.opcua.stack.core.types.enumerated.TimestampsToReturn;
 import org.eclipse.milo.opcua.stack.core.types.structured.ReadValueId;
 import org.eclipse.milo.opcua.stack.core.types.structured.ViewDescription;
 import org.eclipse.milo.opcua.stack.core.types.structured.WriteValue;
+import org.nickm.device.modbus.gateway.alias.AliasStore;
 import org.nickm.device.modbus.gateway.alias.DeviceRegistry;
 import org.nickm.device.modbus.gateway.alias.RegisterAlias;
 import org.slf4j.Logger;
@@ -49,9 +50,9 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
 
     private final ModbusPoller poller = new ModbusPoller();
     private final SubscriptionModel subscriptionModel;
-    private UaFolderNode rootNode;        // was a local in onStartup — keep it
     private UaFolderNode aliasFolder;
     private final DeviceContext context;
+    private final AliasStore aliasStore;
     private final ModbusDeviceConfig config;
     private volatile List<RegisterAlias> aliases = List.of();
     private final Map<String, DataValue> aliasValues = new ConcurrentHashMap<>();
@@ -60,10 +61,11 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
             Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "alias-poll"));
 
 
-    public ModbusDevice(DeviceContext context, ModbusDeviceConfig config) {
+    public ModbusDevice(DeviceContext context, AliasStore aliasStore, ModbusDeviceConfig config) {
         super(context.getServer());
 
         this.context = context;
+        this.aliasStore = aliasStore;
         this.config = config;
 
         subscriptionModel = new SubscriptionModel(context.getServer(), this);
@@ -89,7 +91,7 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
         poller.start(config.general().host(), config.general().port());
 
         // create a folder node for our configured device
-        rootNode = new UaFolderNode(
+        UaFolderNode rootNode = new UaFolderNode(
                 getNodeContext(),
                 context.nodeId(context.getName()),
                 context.qualifiedName(String.format("[%s]", context.getName())),
@@ -111,8 +113,11 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
                 context.qualifiedName("Aliases"),
                 new LocalizedText("Aliases"));
         getNodeManager().addNode(aliasFolder);
+
         aliasFolder.addReference(new Reference(aliasFolder.getNodeId(), NodeIds.Organizes,
                 rootNode.getNodeId().expanded(), Reference.Direction.INVERSE));
+
+        reloadAliases(aliasStore.load(context.getName()));
         aliasExecutor.scheduleWithFixedDelay(this::pollAliases, 0, 1000, TimeUnit.MILLISECONDS);
         // fire initial subscription creation
         onDataItemsCreated(

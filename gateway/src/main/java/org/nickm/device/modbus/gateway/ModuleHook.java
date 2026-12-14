@@ -36,11 +36,21 @@ public class ModuleHook extends AbstractDeviceModuleHook {
     private final Gson gson = new Gson();
     private final Logger logger = LoggerFactory.getLogger(getClass());
     private AliasStore aliasStore;
+    private static ModuleHook instance;
+
+    public static ModuleHook get() {
+        return instance;
+    }
+
+    public AliasStore aliasStore() {
+        return aliasStore;
+    }
 
     @Override
     public void setup(GatewayContext context) {
-        super.setup(context);
+        instance = this;
         aliasStore = new AliasStore(context);
+        super.setup(context);
         BundleUtil.get().addBundle(ModbusDevice.class);
 
         GatewayModule module = context.getModuleManager().getModule(MODULE_ID);

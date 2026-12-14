@@ -12,6 +12,7 @@ import com.inductiveautomation.ignition.gateway.web.nav.ReactComponentInfo;
 import com.inductiveautomation.ignition.gateway.web.nav.WebUiComponent;
 import com.inductiveautomation.ignition.gateway.web.systemjs.SystemJsModule;
 import org.jspecify.annotations.NonNull;
+import org.nickm.device.modbus.gateway.alias.AliasStore;
 
 import java.util.List;
 import java.util.Optional;
@@ -36,7 +37,7 @@ public class ModbusDeviceExtensionPoint extends DeviceExtensionPoint<ModbusDevic
     protected Device createDevice(
             DeviceContext context, DeviceProfileConfig profileConfig, ModbusDeviceConfig deviceConfig) {
 
-        return new ModbusDevice(context, deviceConfig);
+        return new ModbusDevice(context, ModuleHook.get().aliasStore(), deviceConfig);
     }
 
     @Override
