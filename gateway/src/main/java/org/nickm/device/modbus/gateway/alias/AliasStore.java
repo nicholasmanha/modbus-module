@@ -21,18 +21,18 @@ public class AliasStore {
 
     public AliasStore(GatewayContext context) {
         this.dir = context.getSystemManager().getDataDir().toPath()
-                .resolve("modules").resolve("modbus-aliases");
+                .resolve("config").resolve("resources").resolve("core").resolve("com.inductiveautomation.opcua").resolve("device");
     }
 
-    public synchronized void save(String device, List<RegisterAlias> aliases) throws IOException, IOException {
-        Files.createDirectories(dir);
-        Path target = dir.resolve("test.json");
-        Path tmp = dir.resolve("test.json.tmp");
+    public synchronized void save(String device, List<RegisterAlias> aliases) throws IOException {
+        if (!Files.isDirectory(dir.resolve(device))) {
+            throw new IOException("No config folder for device: " + device);
+        }
 
-        JsonObject json = new JsonObject();
-        json.addProperty("test", "test");
-
-        Files.writeString(tmp, gson.toJson(json));
+        Path target = dir.resolve(device).resolve("aliases.json");
+        Path tmp = dir.resolve(device).resolve("aliases.json.tmp");
+        Files.writeString(tmp, gson.toJson(aliases));
         Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }
+    
 }
