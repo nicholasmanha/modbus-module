@@ -37,7 +37,7 @@ public class ModbusDeviceExtensionPoint extends DeviceExtensionPoint<ModbusDevic
     protected Device createDevice(
             DeviceContext context, DeviceProfileConfig profileConfig, ModbusDeviceConfig deviceConfig) {
 
-        return new ModbusDevice(context, ModuleHook.get().aliasStore(), deviceConfig);
+        return new ModbusDevice(context, ModuleHook.get().aliasStore(), ModuleHook.get().invoker(), deviceConfig);
     }
 
     @Override

@@ -3,12 +3,9 @@ package org.nickm.device.modbus.gateway;
 import com.digitalpetri.modbus.exceptions.ModbusExecutionException;
 import com.digitalpetri.modbus.exceptions.ModbusResponseException;
 import com.digitalpetri.modbus.exceptions.ModbusTimeoutException;
-import com.inductiveautomation.ignition.common.gson.JsonObject;
-import com.inductiveautomation.ignition.gateway.dataroutes.RequestContext;
 import com.inductiveautomation.ignition.gateway.opcua.server.api.Device;
 import com.inductiveautomation.ignition.gateway.opcua.server.api.DeviceContext;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -17,7 +14,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
-import jakarta.servlet.http.HttpServletResponse;
 import org.eclipse.milo.opcua.sdk.core.AccessLevel;
 import org.eclipse.milo.opcua.sdk.core.Reference;
 import org.eclipse.milo.opcua.sdk.server.ManagedAddressSpaceWithLifecycle;
@@ -30,7 +26,6 @@ import org.eclipse.milo.opcua.sdk.server.util.SubscriptionModel;
 import org.eclipse.milo.opcua.stack.core.NodeIds;
 import org.eclipse.milo.opcua.stack.core.OpcUaDataType;
 import org.eclipse.milo.opcua.stack.core.StatusCodes;
-import org.eclipse.milo.opcua.stack.core.UaRuntimeException;
 import org.eclipse.milo.opcua.stack.core.types.builtin.*;
 import org.eclipse.milo.opcua.stack.core.types.enumerated.TimestampsToReturn;
 import org.eclipse.milo.opcua.stack.core.types.structured.ReadValueId;
@@ -38,11 +33,11 @@ import org.eclipse.milo.opcua.stack.core.types.structured.ViewDescription;
 import org.eclipse.milo.opcua.stack.core.types.structured.WriteValue;
 import org.nickm.device.modbus.gateway.alias.AliasStore;
 import org.nickm.device.modbus.gateway.alias.DeviceRegistry;
+import org.nickm.device.modbus.gateway.alias.FunctionInvoker;
 import org.nickm.device.modbus.gateway.alias.RegisterAlias;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import static com.inductiveautomation.ignition.common.TypeUtilities.coerce;
 
 public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements Device {
 
@@ -53,6 +48,7 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
     private UaFolderNode aliasFolder;
     private final DeviceContext context;
     private final AliasStore aliasStore;
+    private final FunctionInvoker invoker;
     private final ModbusDeviceConfig config;
     private volatile List<RegisterAlias> aliases = List.of();
     private final Map<String, DataValue> aliasValues = new ConcurrentHashMap<>();
@@ -61,11 +57,12 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
             Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "alias-poll"));
 
 
-    public ModbusDevice(DeviceContext context, AliasStore aliasStore, ModbusDeviceConfig config) {
+    public ModbusDevice(DeviceContext context, AliasStore aliasStore, FunctionInvoker invoker, ModbusDeviceConfig config) {
         super(context.getServer());
 
         this.context = context;
         this.aliasStore = aliasStore;
+        this.invoker = invoker;
         this.config = config;
 
         subscriptionModel = new SubscriptionModel(context.getServer(), this);
@@ -235,7 +232,8 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
 
     private void pollAliases() {
         for (RegisterAlias a : aliases) {
-            aliasValues.put(a.name(), new DataValue(new Variant(true)));
+//            boolean val = invoker.call("test");
+            aliasValues.put(a.name(), new DataValue(new Variant(false)));
         }
     }
 

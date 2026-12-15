@@ -12,6 +12,7 @@ import com.inductiveautomation.ignition.gateway.web.systemjs.SystemJsModule;
 import org.jspecify.annotations.NonNull;
 import org.nickm.device.modbus.gateway.alias.AliasStore;
 import org.nickm.device.modbus.gateway.alias.DeviceRegistry;
+import org.nickm.device.modbus.gateway.alias.FunctionInvoker;
 import org.nickm.device.modbus.gateway.alias.RegisterAlias;
 import org.nickm.device.modbus.gateway.settings.ModbusDeviceSettings;
 import com.inductiveautomation.ignition.gateway.config.migration.ExtensionPointRecordMigrationStrategy;
@@ -36,6 +37,7 @@ public class ModuleHook extends AbstractDeviceModuleHook {
     private final Gson gson = new Gson();
     private final Logger logger = LoggerFactory.getLogger(getClass());
     private AliasStore aliasStore;
+    private FunctionInvoker invoker;
     private static ModuleHook instance;
 
     public static ModuleHook get() {
@@ -45,11 +47,15 @@ public class ModuleHook extends AbstractDeviceModuleHook {
     public AliasStore aliasStore() {
         return aliasStore;
     }
+    public FunctionInvoker invoker() {
+        return invoker;
+    }
 
     @Override
     public void setup(GatewayContext context) {
         instance = this;
         aliasStore = new AliasStore(context);
+        invoker = new FunctionInvoker(context);
         super.setup(context);
         BundleUtil.get().addBundle(ModbusDevice.class);
 
