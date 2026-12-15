@@ -52,9 +52,8 @@ const getCsrfToken = async (): Promise<string> => {
   return csrfToken;
 };
 
-const HelloIgnitionPage = ({ removeMenuComponent, row }: any) => {
-  console.log("row:", row);
-  const device: string = row?.name ?? "test";
+const HelloIgnitionPage = ({ deviceConfig, removeMenuComponent }: any) => {
+  const device: string | undefined = deviceConfig?.name;
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
@@ -100,6 +99,11 @@ const HelloIgnitionPage = ({ removeMenuComponent, row }: any) => {
   };
 
   const load = async () => {
+    if (!device) {
+      setError("No device was passed to this drawer.");
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -118,6 +122,10 @@ const HelloIgnitionPage = ({ removeMenuComponent, row }: any) => {
   };
 
   const save = async () => {
+    if (!device) {
+      setError("No device was passed to this drawer.");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -155,8 +163,11 @@ const HelloIgnitionPage = ({ removeMenuComponent, row }: any) => {
 
   useEffect(() => {
     setOpen(true);
-    load();
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [device]);
 
   const close = () => {
     setOpen(false);
@@ -172,7 +183,7 @@ const HelloIgnitionPage = ({ removeMenuComponent, row }: any) => {
         onComplete={save}
         onPrevious={function noRefCheck() {}}
         onTabChange={function noRefCheck() {}}
-        path={["Devices", device]}
+        path={["Devices", device ?? "(unknown)"]}
         selectedTab="aliases"
         tabs={[{ label: "Aliases", value: "aliases" }]}
       >

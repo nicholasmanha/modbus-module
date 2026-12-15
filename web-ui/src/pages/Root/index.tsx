@@ -3,10 +3,10 @@ import { Provider } from "react-redux";
 import store from "../../store";
 import HelloIgnition from "../HelloIgnition";
 
-const RootPage = () => {
+const RootPage = (props: any) => {
   return (
     <Provider store={store}>
-      <HelloIgnition />
+      <HelloIgnition {...props} />
     </Provider>
   );
 };
