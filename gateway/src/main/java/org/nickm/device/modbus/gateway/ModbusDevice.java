@@ -232,8 +232,8 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
 
     private void pollAliases() {
         for (RegisterAlias a : aliases) {
-//            boolean val = invoker.call("test");
-            aliasValues.put(a.name(), new DataValue(new Variant(false)));
+            boolean val = invoker.call("test.test");
+            aliasValues.put(a.name(), new DataValue(new Variant(val)));
         }
     }
 
