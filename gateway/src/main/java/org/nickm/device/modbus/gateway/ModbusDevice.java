@@ -232,7 +232,7 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
 
     private void pollAliases() {
         for (RegisterAlias a : aliases) {
-            boolean val = invoker.call("test.test");
+            boolean val = invoker.call(a.readFn());
             aliasValues.put(a.name(), new DataValue(new Variant(val)));
         }
     }
