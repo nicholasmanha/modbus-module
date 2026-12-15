@@ -5,34 +5,32 @@ import com.inductiveautomation.ignition.common.script.ScriptManager;
 import com.inductiveautomation.ignition.gateway.model.GatewayContext;
 import org.python.core.PyObject;
 import org.python.core.PyStringMap;
+import org.slf4j.LoggerFactory;
 
 public class FunctionInvoker {
     private final GatewayContext context;
     public FunctionInvoker(GatewayContext context) {
         this.context = context;
     }
-    public boolean call(String functionName){
+    public boolean call(String functionPath) {
         try {
             ScriptManager manager = context.getProjectManager().getProjectScriptManager("test");
-            PyStringMap locals = manager != null ? manager.createLocalsMap() : null;
-            String[] parts = functionName.split("\\.");
-            PyObject obj = locals != null ? locals.__finditem__("test") : null;
-            for (int i = 1; i < parts.length; i++) {
+            if (manager == null) return false;
+
+            PyStringMap locals = manager.createLocalsMap();
+            String[] parts = functionPath.split("\\.");
+
+            PyObject obj = locals.__finditem__(parts[0]);
+            for (int i = 1; obj != null && i < parts.length; i++) {
                 obj = obj.__findattr__(parts[i]);
-                if (obj == null) {
-
-                    return false;
-                }
             }
-            if (!obj.isCallable()) {
+            if (obj == null || !obj.isCallable()) return false;
 
-                return false;
-            }
             PyObject result = manager.runFunction(obj, new PyObject[0]);
-
             return result != null && result.__nonzero__();
-        } catch (JythonExecException e) {
-            throw new RuntimeException(e);
+        } catch (Exception e) {
+            LoggerFactory.getLogger(FunctionInvoker.class).warn("Error calling {}", functionPath, e);
+            return false;
         }
     }
 }
