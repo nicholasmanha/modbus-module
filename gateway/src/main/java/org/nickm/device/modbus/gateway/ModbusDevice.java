@@ -27,6 +27,8 @@ import org.eclipse.milo.opcua.stack.core.NodeIds;
 import org.eclipse.milo.opcua.stack.core.OpcUaDataType;
 import org.eclipse.milo.opcua.stack.core.StatusCodes;
 import org.eclipse.milo.opcua.stack.core.types.builtin.*;
+import org.eclipse.milo.opcua.stack.core.types.builtin.unsigned.UInteger;
+import org.eclipse.milo.opcua.stack.core.types.builtin.unsigned.Unsigned;
 import org.eclipse.milo.opcua.stack.core.types.enumerated.TimestampsToReturn;
 import org.eclipse.milo.opcua.stack.core.types.structured.ReadValueId;
 import org.eclipse.milo.opcua.stack.core.types.structured.ViewDescription;
@@ -232,9 +234,48 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
 
     private void pollAliases() {
         for (RegisterAlias a : aliases) {
-            boolean val = invoker.call(a.readFn());
-            aliasValues.put(a.name(), new DataValue(new Variant(val)));
+            try{
+                DataValue raw = poller.getTrackedValue(a.unitId(), a.functionCode(), a.address());
+                Object rawValue = (raw != null) ? raw.getValue().getValue() : null;
+
+                if (rawValue instanceof UInteger u) rawValue = u.longValue();
+
+                Object result = invoker.call(a.readFn(), rawValue);
+                if (result == null) {
+                    aliasValues.put(a.name(), new DataValue(StatusCodes.Bad_InternalError));
+                    continue;
+                }
+
+                OpcUaDataType type = OpcUaDataType.valueOf(a.dataType());
+                aliasValues.put(a.name(), new DataValue(new Variant(coerce(result, type))));
+            } catch (ModbusExecutionException | ModbusResponseException | ModbusTimeoutException e) {
+                throw new RuntimeException(e);
+            }
+             catch (ClassCastException | IllegalArgumentException e) {
+                logger.warn("Alias {} returned a value that doesn't fit {}", a.name(), a.dataType(), e);
+                aliasValues.put(a.name(), new DataValue(StatusCodes.Bad_TypeMismatch));
+            }
+
+
         }
+    }
+
+    private static Object coerce(Object v, OpcUaDataType type) {
+        return switch (type) {
+            case Boolean -> (v instanceof Boolean b) ? b : ((Number) v).doubleValue() != 0;
+            case SByte   -> ((Number) v).byteValue();
+            case Int16   -> ((Number) v).shortValue();
+            case Int32   -> ((Number) v).intValue();
+            case Int64   -> ((Number) v).longValue();
+            case Byte    -> Unsigned.ubyte(((Number) v).intValue());
+            case UInt16  -> Unsigned.ushort(((Number) v).intValue());
+            case UInt32  -> Unsigned.uint(((Number) v).longValue());
+            case UInt64  -> Unsigned.ulong(((Number) v).longValue());
+            case Float   -> ((Number) v).floatValue();
+            case Double  -> ((Number) v).doubleValue();
+            case String  -> v.toString();
+            default -> throw new IllegalArgumentException("Unsupported alias type: " + type);
+        };
     }
 
     @Override

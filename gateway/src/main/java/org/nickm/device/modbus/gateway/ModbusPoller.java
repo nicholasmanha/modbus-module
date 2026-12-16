@@ -18,7 +18,7 @@ import java.util.Locale;
 
 import static org.eclipse.milo.opcua.stack.core.types.builtin.unsigned.Unsigned.uint;
 
-class ModbusPoller {
+public class ModbusPoller {
 
     private final Logger logger = LoggerFactory.getLogger(getClass());
     
