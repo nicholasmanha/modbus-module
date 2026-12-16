@@ -26,16 +26,22 @@ type FieldKey = keyof RegisterAlias;
 // While editing, every field is a string. rowId is only used by React.
 type Row = { rowId: number } & Record<FieldKey, string>;
 
-const FIELDS: { key: FieldKey; label: string; numeric?: boolean }[] = [
-  { key: "name", label: "Name" },
-  { key: "unitId", label: "Unit ID", numeric: true },
-  { key: "functionCode", label: "Function code" },
-  { key: "address", label: "Address", numeric: true },
-  { key: "count", label: "# Registers", numeric: true },
-  { key: "project", label: "Project" },
-  { key: "readFn", label: "Read function" },
-  { key: "writeFn", label: "Write function" },
-  { key: "dataType", label: "Data type" },
+// minWidth keeps each column from collapsing to its header's width
+const FIELDS: {
+  key: FieldKey;
+  label: string;
+  numeric?: boolean;
+  minWidth: number;
+}[] = [
+  { key: "name", label: "Name", minWidth: 180 },
+  { key: "unitId", label: "Unit ID", numeric: true, minWidth: 90 },
+  { key: "functionCode", label: "Function code", minWidth: 110 },
+  { key: "address", label: "Address", numeric: true, minWidth: 100 },
+  { key: "count", label: "# Registers", numeric: true, minWidth: 100 },
+  { key: "project", label: "Project", minWidth: 160 },
+  { key: "readFn", label: "Read function", minWidth: 200 },
+  { key: "writeFn", label: "Write function", minWidth: 200 },
+  { key: "dataType", label: "Data type", minWidth: 120 },
 ];
 
 const aliasUrl = (device: string) =>
@@ -187,16 +193,23 @@ const HelloIgnitionPage = ({ deviceConfig, removeMenuComponent }: any) => {
         selectedTab="aliases"
         tabs={[{ label: "Aliases", value: "aliases" }]}
       >
-        <div>
+        <div className="alias-drawer-content">
           {error && <div role="alert">{error}</div>}
           {loading && <em>Loading...</em>}
 
-          <div style={{ overflowX: "auto" }}>
-            <table>
+          <div className="alias-table-wrap">
+            <table className="alias-table">
               <thead>
                 <tr>
                   {FIELDS.map((f) => (
-                    <th key={f.key} style={{ padding: 6 }}>
+                    <th
+                      key={f.key}
+                      style={{
+                        padding: 6,
+                        minWidth: f.minWidth,
+                        textAlign: "left",
+                      }}
+                    >
                       {f.label}
                     </th>
                   ))}
@@ -207,7 +220,10 @@ const HelloIgnitionPage = ({ deviceConfig, removeMenuComponent }: any) => {
                 {rows.map((r) => (
                   <tr key={r.rowId}>
                     {FIELDS.map((f) => (
-                      <td key={f.key} style={{ padding: 6 }}>
+                      <td
+                        key={f.key}
+                        style={{ padding: 6, minWidth: f.minWidth }}
+                      >
                         <TextInput
                           id={`alias-${r.rowId}-${f.key}`}
                           value={r[f.key] ?? ""}

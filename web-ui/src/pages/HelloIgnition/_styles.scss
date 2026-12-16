@@ -15,3 +15,25 @@
     flex-direction: column;
   }
 }
+// Widen the drawer panel. Ignition's Drawer is MUI-based; the panel is the
+// "Paper" element. If neither selector matches, inspect the drawer in
+// devtools and target the element that has the fixed width.
+#alias-drawer .MuiDrawer-paper,
+#alias-drawer .MuiPaper-root {
+  width: min(1400px, 95vw);
+  max-width: 95vw;
+}
+
+.alias-drawer-content {
+  min-width: 0; // lets the table wrapper scroll instead of overflowing
+}
+
+.alias-table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.alias-table {
+  width: max-content; // size to the columns' min widths, scroll if needed
+  border-collapse: collapse;
+}
