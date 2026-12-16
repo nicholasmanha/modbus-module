@@ -14,6 +14,8 @@ import org.slf4j.LoggerFactory;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 import static org.eclipse.milo.opcua.stack.core.types.builtin.unsigned.Unsigned.uint;
@@ -110,6 +112,26 @@ public class ModbusPoller {
         };
 
         return new DataValue(new Variant(value));
+    }
+
+    public List<Integer> getRawRegisters(int unitId, String funcCode, int register, int count)
+            throws ModbusExecutionException, ModbusTimeoutException, ModbusResponseException {
+
+        byte[] bytes = switch (funcCode.toUpperCase(Locale.ROOT)) {
+            case "HR" -> client.readHoldingRegisters(unitId,
+                    new ReadHoldingRegistersRequest(register, count)).registers();
+            case "IR" -> client.readInputRegisters(unitId,
+                    new ReadInputRegistersRequest(register, count)).registers();
+            default -> throw new IllegalArgumentException(
+                    "Multi-register aliases need HR or IR, got: " + funcCode);
+        };
+
+        ByteBuffer buf = ByteBuffer.wrap(bytes);   // big-endian by default, as the device sends it
+        List<Integer> regs = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            regs.add(Short.toUnsignedInt(buf.getShort()));
+        }
+        return regs;
     }
 
     private static boolean firstBit(byte[] bytes) {
