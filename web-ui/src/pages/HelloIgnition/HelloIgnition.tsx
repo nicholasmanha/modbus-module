@@ -31,17 +31,17 @@ const FIELDS: {
   key: FieldKey;
   label: string;
   numeric?: boolean;
-  minWidth: number;
+  width: number;
 }[] = [
-  { key: "name", label: "Name", minWidth: 180 },
-  { key: "unitId", label: "Unit ID", numeric: true, minWidth: 90 },
-  { key: "functionCode", label: "Function code", minWidth: 110 },
-  { key: "address", label: "Address", numeric: true, minWidth: 100 },
-  { key: "count", label: "# Registers", numeric: true, minWidth: 100 },
-  { key: "project", label: "Project", minWidth: 160 },
-  { key: "readFn", label: "Read function", minWidth: 200 },
-  { key: "writeFn", label: "Write function", minWidth: 200 },
-  { key: "dataType", label: "Data type", minWidth: 120 },
+  { key: "name", label: "Name", width: 140 },
+  { key: "unitId", label: "Unit ID", width: 60 },
+  { key: "functionCode", label: "Function code", width: 70 },
+  { key: "address", label: "Address", width: 70 },
+  { key: "count", label: "# Registers", width: 70 },
+  { key: "project", label: "Project", width: 120 },
+  { key: "readFn", label: "Read function", width: 160 },
+  { key: "writeFn", label: "Write function", width: 160 },
+  { key: "dataType", label: "Data type", width: 90 },
 ];
 
 const aliasUrl = (device: string) =>
@@ -202,16 +202,7 @@ const HelloIgnitionPage = ({ deviceConfig, removeMenuComponent }: any) => {
               <thead>
                 <tr>
                   {FIELDS.map((f) => (
-                    <th
-                      key={f.key}
-                      style={{
-                        padding: 6,
-                        minWidth: f.minWidth,
-                        textAlign: "left",
-                      }}
-                    >
-                      {f.label}
-                    </th>
+                    <th key={f.key}>{f.label}</th>
                   ))}
                   <th />
                 </tr>
@@ -220,26 +211,25 @@ const HelloIgnitionPage = ({ deviceConfig, removeMenuComponent }: any) => {
                 {rows.map((r) => (
                   <tr key={r.rowId}>
                     {FIELDS.map((f) => (
-                      <td
-                        key={f.key}
-                        style={{ padding: 6, minWidth: f.minWidth }}
-                      >
-                        <TextInput
-                          id={`alias-${r.rowId}-${f.key}`}
-                          value={r[f.key] ?? ""}
-                          onChange={(e: any) =>
-                            update(
-                              r.rowId,
-                              f.key,
-                              e?.target ? e.target.value : e
-                            )
-                          }
-                          onAdornmentClick={() => {}}
-                          onBlur={() => {}}
-                          onFocus={() => {}}
-                          onKeyDown={() => {}}
-                          onKeyUp={() => {}}
-                        />
+                      <td key={f.key}>
+                        <div className="alias-cell" style={{ width: f.width }}>
+                          <TextInput
+                            id={`alias-${r.rowId}-${f.key}`}
+                            value={r[f.key] ?? ""}
+                            onChange={(e: any) =>
+                              update(
+                                r.rowId,
+                                f.key,
+                                e?.target ? e.target.value : e
+                              )
+                            }
+                            onAdornmentClick={() => {}}
+                            onBlur={() => {}}
+                            onFocus={() => {}}
+                            onKeyDown={() => {}}
+                            onKeyUp={() => {}}
+                          />
+                        </div>
                       </td>
                     ))}
                     <td>

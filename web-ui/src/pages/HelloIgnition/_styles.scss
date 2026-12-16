@@ -20,20 +20,34 @@
 // devtools and target the element that has the fixed width.
 #alias-drawer .MuiDrawer-paper,
 #alias-drawer .MuiPaper-root {
-  width: min(1400px, 95vw);
-  max-width: 95vw;
+  width: fit-content;  
+  max-width: 95vw;     
 }
 
 .alias-drawer-content {
-  min-width: 0; // lets the table wrapper scroll instead of overflowing
+  min-width: 0;
 }
 
 .alias-table-wrap {
-  overflow-x: auto;
-  max-width: 100%;
+  overflow-x: auto;    
 }
 
 .alias-table {
-  width: max-content; // size to the columns' min widths, scroll if needed
+  width: max-content;
   border-collapse: collapse;
+
+  th,
+  td {
+    padding: 4px 18px;   
+    text-align: left;
+    white-space: nowrap;
+  }
+
+
+  .alias-cell > *,
+  .alias-cell input {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
 }
