@@ -234,31 +234,44 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
     }
 
     private void pollAliases() {
-        for (RegisterAlias a : aliases) {
-            try{
-                DataValue raw = poller.getTrackedValue(a.unitId(), a.functionCode(), a.address());
-                Object rawValue = (raw != null) ? raw.getValue().getValue() : null;
-
-                if (rawValue instanceof UInteger u) rawValue = u.longValue();
-
-                Object result = invoker.call(a.project(), a.readFn(), rawValue);
-                if (result == null) {
+        try {
+            logger.debug("Polling {} aliases", aliases.size());
+            for (RegisterAlias a : aliases) {
+                try {
+                    pollAlias(a);
+                } catch (Throwable t) {
+                    logger.warn("Alias {} poll failed", a.name(), t);
                     aliasValues.put(a.name(), new DataValue(StatusCodes.Bad_InternalError));
-                    continue;
                 }
-
-                OpcUaDataType type = OpcUaDataType.valueOf(a.dataType());
-                aliasValues.put(a.name(), new DataValue(new Variant(coerce(result, type))));
-            } catch (ModbusExecutionException | ModbusResponseException | ModbusTimeoutException e) {
-                throw new RuntimeException(e);
             }
-             catch (ClassCastException | IllegalArgumentException e) {
-                logger.warn("Alias {} returned a value that doesn't fit {}", a.name(), a.dataType(), e);
-                aliasValues.put(a.name(), new DataValue(StatusCodes.Bad_TypeMismatch));
-            }
-
-
+        } catch (Throwable t) {
+            logger.error("Alias poll loop failed", t);   // never let this escape
         }
+    }
+
+    private void pollAlias(RegisterAlias a) throws Exception {
+        String fc = a.functionCode().toUpperCase(Locale.ROOT);
+        boolean rawList = (fc.equals("HR") || fc.equals("IR")) && a.count() > 1;
+
+        Object rawValue;
+        if (rawList) {
+            rawValue = poller.getRawRegisters(a.unitId(), fc, a.address(), a.count());
+        } else {
+            DataValue raw = poller.getTrackedValue(a.unitId(), fc, a.address());
+            rawValue = (raw != null) ? raw.getValue().getValue() : null;
+            if (rawValue instanceof UInteger u) rawValue = u.longValue();
+        }
+        logger.debug("Alias {} raw={}", a.name(), rawValue);
+
+        Object result = invoker.call(a.project(), a.readFn(), rawValue);
+        logger.debug("Alias {} {}/{} -> {}", a.name(), a.project(), a.readFn(), result);
+
+        if (result == null) {
+            aliasValues.put(a.name(), new DataValue(StatusCodes.Bad_InternalError));
+            return;
+        }
+        OpcUaDataType type = OpcUaDataType.valueOf(a.dataType());
+        aliasValues.put(a.name(), new DataValue(new Variant(coerce(result, type))));
     }
 
     private static Object coerce(Object v, OpcUaDataType type) {
