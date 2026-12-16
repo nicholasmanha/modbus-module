@@ -68,15 +68,26 @@ public class ModbusPoller {
         return status;
     }
 
-    public void writeValue(int unitId, String funcCode, int register, Variant value) throws ModbusExecutionException, ModbusTimeoutException, ModbusResponseException {
+    public void writeValue(int unitId, String funcCode, int register, Variant value)
+            throws ModbusExecutionException, ModbusTimeoutException, ModbusResponseException {
         Object raw = value.getValue();
-        if (!(raw instanceof Number n)) {
-            throw new IllegalArgumentException("Not a number: " + value.getValue());
+        String fc = funcCode.toUpperCase(Locale.ROOT);
+
+        if (fc.equals("C")) {
+            boolean on;
+            if (raw instanceof Boolean b) on = b;
+            else if (raw instanceof Number n) on = n.longValue() != 0;
+            else throw new IllegalArgumentException("Not a boolean: " + raw);
+
+            client.writeSingleCoil(unitId, new WriteSingleCoilRequest(register, on));
+            return;
         }
 
-        switch (funcCode.toUpperCase(Locale.ROOT)) {
-            case "C" -> client.writeSingleCoil(unitId,
-                    new WriteSingleCoilRequest(register, n.longValue() != 0));
+        if (!(raw instanceof Number n)) {
+            throw new IllegalArgumentException("Not a number: " + raw);
+        }
+
+        switch (fc) {
             case "HR" -> client.writeSingleRegister(unitId,
                     new WriteSingleRegisterRequest(register, (int) n.longValue()));
             case "HRF" -> client.writeMultipleRegisters(unitId,
