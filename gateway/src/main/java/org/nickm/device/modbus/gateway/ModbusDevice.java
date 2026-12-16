@@ -241,7 +241,7 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
 
                 if (rawValue instanceof UInteger u) rawValue = u.longValue();
 
-                Object result = invoker.call(a.readFn(), rawValue);
+                Object result = invoker.call(a.project(), a.readFn(), rawValue);
                 if (result == null) {
                     aliasValues.put(a.name(), new DataValue(StatusCodes.Bad_InternalError));
                     continue;

@@ -13,9 +13,9 @@ public class FunctionInvoker {
     public FunctionInvoker(GatewayContext context) {
         this.context = context;
     }
-    public Object call(String functionPath, Object value) {
+    public Object call(String project, String functionPath, Object value) {
         try {
-            ScriptManager manager = context.getProjectManager().getProjectScriptManager("test");
+            ScriptManager manager = context.getProjectManager().getProjectScriptManager(project);
             if (manager == null) return null;
 
             PyStringMap locals = manager.createLocalsMap();
