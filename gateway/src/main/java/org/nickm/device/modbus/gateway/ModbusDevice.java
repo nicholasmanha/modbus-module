@@ -137,6 +137,7 @@ public class ModbusDevice extends ManagedAddressSpaceWithLifecycle implements De
                 .unRegister(ModbusDeviceExtensionPoint.TYPE_ID, context.getName());
         DeviceRegistry.remove(context.getName());
         poller.close();
+        aliasExecutor.shutdownNow();
     }
 
     private static OpcUaDataType dataTypeFor(String funcCode) {
